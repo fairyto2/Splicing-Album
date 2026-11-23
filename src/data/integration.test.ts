@@ -6,7 +6,7 @@
  * template, color conversion, TIFF — is exercised.
  */
 import { describe, expect, it, beforeEach } from 'vitest';
-import { useEditorStore, undo } from '@/state/editorStore';
+import { selectDocument, useEditorStore, undo } from '@/state/editorStore';
 import { createDocument, parseDocument, serializeDocument } from './document';
 import { parseTemplate, serializeTemplate, templateFromDocument } from './template';
 import { DOCUMENT_VERSION, TEMPLATE_VERSION } from './types';
@@ -34,8 +34,8 @@ function emptySlot(id: string, x: number, y: number, w: number, h: number): Laye
 }
 
 beforeEach(() => {
+  useEditorStore.getState().loadDocument(createDocument());
   useEditorStore.setState({
-    document: createDocument(),
     selectedLayerId: null,
     zoom: 1,
     library: [],
@@ -44,6 +44,8 @@ beforeEach(() => {
   useEditorStore.temporal.getState().clear();
   localStorage.clear();
 });
+
+const currentDocument = () => selectDocument(useEditorStore.getState());
 
 // ---------------------------------------------------------------------------
 // 1. Free-layout workflow
@@ -55,7 +57,7 @@ describe('free-layout workflow', () => {
     store.addPhoto('img1', 1600, 900);
     store.addPhoto('img2', 1200, 1600);
 
-    const { document } = useEditorStore.getState();
+    const document = currentDocument();
     expect(document.layers.length).toBe(2);
     expect(document.frameLocked).toBe(false);
 
@@ -77,15 +79,15 @@ describe('free-layout workflow', () => {
     const store = useEditorStore.getState();
     store.addPhoto('a', 100, 100);
     store.addPhoto('b', 100, 100);
-    expect(useEditorStore.getState().document.layers.length).toBe(2);
+    expect(currentDocument().layers.length).toBe(2);
 
     undo();
-    expect(useEditorStore.getState().document.layers.length).toBe(1);
+    expect(currentDocument().layers.length).toBe(1);
 
     // Remove the remaining layer
-    const id = useEditorStore.getState().document.layers[0].id;
+    const id = currentDocument().layers[0].id;
     useEditorStore.getState().removeLayer(id);
-    expect(useEditorStore.getState().document.layers.length).toBe(0);
+    expect(currentDocument().layers.length).toBe(0);
   });
 });
 
@@ -106,14 +108,14 @@ describe('template workflow', () => {
       ],
     };
     useEditorStore.getState().applyTemplate(tpl);
-    let doc = useEditorStore.getState().document;
+    let doc = currentDocument();
     expect(doc.frameLocked).toBe(true);
     expect(doc.layers.length).toBe(2);
 
     // --- Fill slot 1 ---
     useEditorStore.getState().selectLayer(doc.layers[0].id);
     useEditorStore.getState().fillSlot(doc.layers[0].id, 'img-slot1', 2000, 1000);
-    doc = useEditorStore.getState().document;
+    doc = currentDocument();
     const slot1 = doc.layers[0];
     expect(slot1.imageSrc).toBe('img-slot1');
     expect(slot1.placement.scale).toBeGreaterThanOrEqual(
@@ -126,7 +128,7 @@ describe('template workflow', () => {
       y: -20,
       scale: 0.12,
     });
-    const reframed = useEditorStore.getState().document.layers[0].placement;
+    const reframed = currentDocument().layers[0].placement;
     // Clamped: must still cover the frame
     expect(clampPlacement(reframed, 2000, 1000, 100, 80)).toEqual(reframed);
   });
@@ -134,7 +136,7 @@ describe('template workflow', () => {
   it('saves the current layout as a template and round-trips it', () => {
     useEditorStore.getState().addSlot();
     useEditorStore.getState().addSlot();
-    const doc = useEditorStore.getState().document;
+    const doc = currentDocument();
     const tpl = templateFromDocument(doc, 'Roundtrip');
     const json = serializeTemplate(tpl);
     const back = parseTemplate(json);
@@ -151,7 +153,7 @@ describe('document serialisation', () => {
   it('survives a full save → load cycle', () => {
     useEditorStore.getState().addPhoto('img1', 800, 600);
     useEditorStore.getState().addPhoto('img2', 1200, 900);
-    const { document } = useEditorStore.getState();
+    const document = currentDocument();
     const json = serializeDocument(document);
     const reloaded = parseDocument(json);
     expect(reloaded).toEqual(document);

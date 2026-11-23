@@ -2,13 +2,17 @@ import { create, useStore } from 'zustand';
 import { temporal } from 'zundo';
 import { v4 as uuid } from 'uuid';
 import type { CanvasSpec, Document, Fit, ImagePlacement, Layer, LibraryImage, Rect, Template } from '@/data/types';
-import { DOCUMENT_VERSION } from '@/data/types';
 import { createDocument, maxZIndex } from '@/data/document';
-import { canvasDesignSize, clampFrameToCanvas, clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle } from '@/data/geometry';
+import { clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle } from '@/data/geometry';
+import {
+  createAlbum, createSpread, layersOutsideView, layoutFromTemplate, spreadViewBounds,
+  type Album, type AlbumSpread, type PageCount, type SpreadView,
+} from '@/data/album';
 
 export interface EditorState {
-  /** The document under edit. This is the only slice tracked by undo/redo. */
-  document: Document;
+  album: Album;
+  activeSpreadId: string;
+  spreadView: SpreadView;
   selectedLayerId: string | null;
   zoom: number;
   /** Working image library (待选图库) — a palette, not persisted in the document. */
@@ -31,6 +35,14 @@ export interface EditorState {
   setFrameLocked(locked: boolean): void;
   applyTemplate(template: Template): void;
   loadDocument(doc: Document): void;
+  loadAlbum(album: Album): void;
+  selectSpread(id: string, layerId?: string): void;
+  setSpreadView(view: SpreadView): void;
+  addSpread(pageCount: PageCount): void;
+  appendSpreads(spreads: AlbumSpread[]): void;
+  duplicateSpread(id: string): void;
+  removeSpread(id: string): void;
+  moveSpread(id: string, targetIndex: number): void;
 
   // --- template authoring ---
   /** Start a blank, unlocked layout for designing a new template. */
@@ -56,6 +68,37 @@ export interface EditorState {
 const mutateLayer = (layers: Layer[], id: string, fn: (layer: Layer) => Layer): Layer[] =>
   layers.map((layer) => (layer.id === id ? fn(layer) : layer));
 
+export function selectActiveSpread(state: Pick<EditorState, 'album' | 'activeSpreadId'>): AlbumSpread {
+  return state.album.spreads.find(({ id }) => id === state.activeSpreadId) ?? state.album.spreads[0];
+}
+
+export function selectDocument(state: Pick<EditorState, 'album' | 'activeSpreadId'>): Document {
+  return selectActiveSpread(state).document;
+}
+
+function updateDocument(state: EditorState, update: (doc: Document) => Document): Pick<EditorState, 'album'> {
+  const active = selectActiveSpread(state);
+  const document = update(active.document);
+  return {
+    album: {
+      ...state.album,
+      spreads: state.album.spreads.map((spread) => spread.id === active.id ? { ...spread, document } : spread),
+    },
+  };
+}
+
+function insertSpreads(state: EditorState, index: number, additions: AlbumSpread[]): Partial<EditorState> {
+  if (additions.length === 0) return state;
+  const spreads = [...state.album.spreads];
+  spreads.splice(index, 0, ...additions);
+  return {
+    album: { ...state.album, spreads },
+    activeSpreadId: additions[0].id,
+    spreadView: 'spread',
+    selectedLayerId: null,
+  };
+}
+
 // --- user-template persistence (localStorage) ---
 const USER_TEMPLATES_KEY = 'splicing-album:user-templates';
 
@@ -78,25 +121,30 @@ function writeUserTemplates(list: Template[]): void {
   }
 }
 
+const initialAlbum = createAlbum();
+
 export const useEditorStore = create<EditorState>()(
   temporal(
     (set, get) => ({
-      document: createDocument(),
+      album: initialAlbum,
+      activeSpreadId: initialAlbum.spreads[0].id,
+      spreadView: 'spread',
       selectedLayerId: null,
       zoom: 1,
       library: [],
       userTemplates: readUserTemplates(),
 
       addPhoto: (src, naturalW, naturalH) => {
-        const { document, selectedLayerId } = get();
+        const state = get();
+        const active = selectActiveSpread(state);
+        const { document } = active;
+        const { selectedLayerId, spreadView } = state;
+        const outsideView = new Set(layersOutsideView(active, spreadView));
+        const slotsInView = document.layers.filter((layer) => !layer.imageSrc && !outsideView.has(layer));
 
         // Template mode: only fill existing empty slots.
         if (document.frameLocked) {
-          const layers = document.layers;
-          const selectedEmpty = selectedLayerId
-            ? layers.find((l) => l.id === selectedLayerId && l.imageSrc === '')
-            : undefined;
-          const target = selectedEmpty ?? layers.find((l) => l.imageSrc === '');
+          const target = slotsInView.find((l) => l.id === selectedLayerId) ?? slotsInView[0];
           if (target) {
             get().fillSlot(target.id, src, naturalW, naturalH);
             get().selectLayer(target.id);
@@ -105,17 +153,17 @@ export const useEditorStore = create<EditorState>()(
         }
 
         // Free mode: add a new movable, resizable layer.
-        const selected = selectedLayerId
-          ? document.layers.find((l) => l.id === selectedLayerId)
-          : undefined;
-        if (selected && selected.imageSrc === '') {
+        const selected = slotsInView.find((l) => l.id === selectedLayerId);
+        if (selected) {
           get().fillSlot(selected.id, src, naturalW, naturalH);
           return;
         }
-        const frame = clampFrameToCanvas(
-          defaultFrameForAspect(document.canvas, naturalW / naturalH),
-          document.canvas,
-        );
+        const bounds = spreadViewBounds(active, spreadView);
+        const pageCanvas = { ...document.canvas, widthMM: spreadView === 'spread' || active.pageCount === 1
+          ? document.canvas.widthMM
+          : document.canvas.widthMM / 2 };
+        const frame = defaultFrameForAspect(pageCanvas, naturalW / naturalH);
+        frame.x += bounds.x;
         const layer: Layer = {
           id: uuid(),
           name: `Photo ${document.layers.length + 1}`,
@@ -130,58 +178,55 @@ export const useEditorStore = create<EditorState>()(
           fit: 'cover',
         };
         set((s) => ({
-          document: { ...s.document, layers: [...s.document.layers, layer] },
+          ...updateDocument(s, (doc) => ({ ...doc, layers: [...doc.layers, layer] })),
           selectedLayerId: layer.id,
         }));
       },
 
       fillSlot: (id, src, naturalW, naturalH) =>
-        set((s) => ({
-          document: {
-            ...s.document,
-            layers: mutateLayer(s.document.layers, id, (l) => ({
-              ...l,
-              imageSrc: src,
-              imageW: naturalW,
-              imageH: naturalH,
-              placement: clampPlacement(
-                fitPlacement(naturalW, naturalH, l.frame.w, l.frame.h, 'cover'),
-                naturalW,
-                naturalH,
-                l.frame.w,
-                l.frame.h,
-              ),
-            })),
-          },
-        })),
+        set((s) => updateDocument(s, (doc) => ({
+          ...doc,
+          layers: mutateLayer(doc.layers, id, (l) => ({
+            ...l,
+            imageSrc: src,
+            imageW: naturalW,
+            imageH: naturalH,
+            placement: clampPlacement(
+              fitPlacement(naturalW, naturalH, l.frame.w, l.frame.h, 'cover'),
+              naturalW,
+              naturalH,
+              l.frame.w,
+              l.frame.h,
+            ),
+          })),
+        }))),
 
       updateLayer: (id, patch) =>
-        set((s) => ({
-          document: { ...s.document, layers: mutateLayer(s.document.layers, id, (l) => ({ ...l, ...patch })) },
-        })),
+        set((s) => updateDocument(s, (doc) => ({
+          ...doc,
+          layers: mutateLayer(doc.layers, id, (layer) => ({ ...layer, ...patch })),
+        }))),
 
       updateLayerFrame: (id, frame) => get().updateLayer(id, { frame }),
 
       setLayerPlacement: (id, placement) =>
-        set((s) => ({
-          document: {
-            ...s.document,
-            layers: mutateLayer(s.document.layers, id, (l) => ({
-              ...l,
-              placement: clampPlacement(placement, l.imageW, l.imageH, l.frame.w, l.frame.h),
-            })),
-          },
-        })),
+        set((s) => updateDocument(s, (doc) => ({
+          ...doc,
+          layers: mutateLayer(doc.layers, id, (l) => ({
+            ...l,
+            placement: clampPlacement(placement, l.imageW, l.imageH, l.frame.w, l.frame.h),
+          })),
+        }))),
 
       removeLayer: (id) =>
         set((s) => ({
-          document: { ...s.document, layers: s.document.layers.filter((l) => l.id !== id) },
+          ...updateDocument(s, (doc) => ({ ...doc, layers: doc.layers.filter((l) => l.id !== id) })),
           selectedLayerId: s.selectedLayerId === id ? null : s.selectedLayerId,
         })),
 
       moveLayerZ: (id, dir) =>
         set((s) => {
-          const byZ = [...s.document.layers].sort((a, b) => a.zIndex - b.zIndex);
+          const byZ = [...selectDocument(s).layers].sort((a, b) => a.zIndex - b.zIndex);
           const i = byZ.findIndex((l) => l.id === id);
           const j = dir === 'up' ? i + 1 : i - 1;
           if (i < 0 || j < 0 || j >= byZ.length) return {};
@@ -189,108 +234,140 @@ export const useEditorStore = create<EditorState>()(
           const idB = byZ[j].id;
           const zA = byZ[i].zIndex;
           const zB = byZ[j].zIndex;
-          return {
-            document: {
-              ...s.document,
-              layers: s.document.layers.map((l) => {
-                if (l.id === idA) return { ...l, zIndex: zB };
-                if (l.id === idB) return { ...l, zIndex: zA };
-                return l;
-              }),
-            },
-          };
+          return updateDocument(s, (doc) => ({
+            ...doc,
+            layers: doc.layers.map((l) => {
+              if (l.id === idA) return { ...l, zIndex: zB };
+              if (l.id === idB) return { ...l, zIndex: zA };
+              return l;
+            }),
+          }));
         }),
 
-      setLayerOpacity: (id, opacity) =>
-        set((s) => ({ document: { ...s.document, layers: mutateLayer(s.document.layers, id, (l) => ({ ...l, opacity })) } })),
+      setLayerOpacity: (id, opacity) => get().updateLayer(id, { opacity }),
 
-      setLayerRotation: (id, degrees) =>
-        set((s) => ({
-          document: {
-            ...s.document,
-            layers: mutateLayer(s.document.layers, id, (l) => ({ ...l, rotation: normalizeAngle(degrees) })),
-          },
-        })),
+      setLayerRotation: (id, degrees) => get().updateLayer(id, { rotation: normalizeAngle(degrees) }),
 
       setLayerFit: (id, fit) =>
-        set((s) => ({
-          document: {
-            ...s.document,
-            layers: mutateLayer(s.document.layers, id, (l) => ({
-              ...l,
-              fit,
-              placement: clampPlacement(
-                fitPlacement(l.imageW, l.imageH, l.frame.w, l.frame.h, fit),
-                l.imageW,
-                l.imageH,
-                l.frame.w,
-                l.frame.h,
-              ),
-            })),
-          },
-        })),
+        set((s) => updateDocument(s, (doc) => ({
+          ...doc,
+          layers: mutateLayer(doc.layers, id, (l) => ({
+            ...l,
+            fit,
+            placement: clampPlacement(
+              fitPlacement(l.imageW, l.imageH, l.frame.w, l.frame.h, fit), l.imageW, l.imageH, l.frame.w, l.frame.h,
+            ),
+          })),
+        }))),
 
       setCanvas: (patch) =>
-        set((s) => ({ document: { ...s.document, canvas: { ...s.document.canvas, ...patch } } })),
+        set((s) => updateDocument(s, (doc) => ({ ...doc, canvas: { ...doc.canvas, ...patch } }))),
 
-      setFrameLocked: (locked) => set((s) => ({ document: { ...s.document, frameLocked: locked } })),
+      setFrameLocked: (locked) => set((s) => updateDocument(s, (doc) => ({ ...doc, frameLocked: locked }))),
 
       applyTemplate: (template) =>
-        set(() => ({
-          document: {
-            version: DOCUMENT_VERSION,
-            canvas: { ...template.canvas },
-            frameLocked: true,
-            layers: template.slots.map((frame, i) => ({
-              id: uuid(),
-              name: `Slot ${i + 1}`,
-              imageSrc: '',
-              imageW: 0,
-              imageH: 0,
-              frame: { ...frame },
-              rotation: 0,
-              placement: { x: 0, y: 0, scale: 1 },
-              opacity: 1,
-              zIndex: i + 1,
-              fit: 'cover',
-            })),
-          },
+        set((s) => ({
+          ...updateDocument(s, () => layoutFromTemplate(selectActiveSpread(s), s.spreadView, template)),
           selectedLayerId: null,
         })),
 
-      loadDocument: (doc) => set(() => ({ document: doc, selectedLayerId: null })),
+      loadDocument: (doc) => get().loadAlbum(createAlbum(doc)),
+
+      loadAlbum: (album) => set({
+        album, activeSpreadId: album.spreads[0].id, spreadView: 'spread', selectedLayerId: null,
+      }),
+
+      selectSpread: (id, layerId) => set((s) => {
+        const spread = s.album.spreads.find((item) => item.id === id);
+        if (!spread) return s;
+        return {
+          activeSpreadId: id,
+          spreadView: 'spread',
+          selectedLayerId: layerId && spread.document.layers.some((layer) => layer.id === layerId) ? layerId : null,
+        };
+      }),
+
+      setSpreadView: (view) => set((s) => {
+        if (selectActiveSpread(s).pageCount === 1 || s.spreadView === view) return s;
+        return { spreadView: view, selectedLayerId: null };
+      }),
+
+      addSpread: (pageCount) => set((s) => {
+        const active = selectActiveSpread(s);
+        const canvas = { ...active.document.canvas, widthMM: active.document.canvas.widthMM / active.pageCount * pageCount };
+        const index = s.album.spreads.indexOf(active) + 1;
+        return insertSpreads(s, index, [createSpread(createDocument(canvas), pageCount)]);
+      }),
+
+      appendSpreads: (spreads) => set((s) => insertSpreads(s, s.album.spreads.length, spreads)),
+
+      duplicateSpread: (id) => set((s) => {
+        const index = s.album.spreads.findIndex((spread) => spread.id === id);
+        if (index < 0) return s;
+        const spread = s.album.spreads[index];
+        const document = {
+          ...spread.document,
+          layers: spread.document.layers.map((layer) => ({ ...layer, id: uuid() })),
+        };
+        return insertSpreads(s, index + 1, [createSpread(document, spread.pageCount)]);
+      }),
+
+      removeSpread: (id) => set((s) => {
+        const { album } = s;
+        const index = album.spreads.findIndex((item) => item.id === id);
+        if (index < 0 || album.spreads.length === 1) return s;
+        const spreads = album.spreads.filter((item) => item.id !== id);
+        const updatedAlbum = { ...album, spreads };
+        if (selectActiveSpread(s).id !== id) return { album: updatedAlbum };
+        return {
+          album: updatedAlbum,
+          activeSpreadId: spreads[Math.min(index, spreads.length - 1)].id,
+          spreadView: 'spread',
+          selectedLayerId: null,
+        };
+      }),
+
+      moveSpread: (id, targetIndex) => set((s) => {
+        const index = s.album.spreads.findIndex((item) => item.id === id);
+        if (index < 0 || !Number.isInteger(targetIndex) || targetIndex < 0 ||
+            targetIndex >= s.album.spreads.length || index === targetIndex) return s;
+        const spreads = [...s.album.spreads];
+        const [spread] = spreads.splice(index, 1);
+        spreads.splice(targetIndex, 0, spread);
+        return { album: { ...s.album, spreads } };
+      }),
 
       newTemplate: () =>
         set((s) => ({
-          document: {
-            version: DOCUMENT_VERSION,
-            canvas: { ...s.document.canvas },
-            layers: [],
+          ...updateDocument(s, (doc) => ({
+            ...doc,
+            layers: layersOutsideView(selectActiveSpread(s), s.spreadView),
             frameLocked: false,
-          },
+          })),
           selectedLayerId: null,
         })),
 
       addSlot: () =>
         set((s) => {
-          const { w, h } = canvasDesignSize(s.document.canvas);
+          const document = selectDocument(s);
+          const { x, y, w, h } = spreadViewBounds(selectActiveSpread(s), s.spreadView);
           const sw = Math.round(w * 0.4);
           const sh = Math.round(h * 0.4);
           const layer: Layer = {
             id: uuid(),
-            name: `Slot ${s.document.layers.length + 1}`,
+            name: `Slot ${document.layers.length + 1}`,
             imageSrc: '',
             imageW: 0,
             imageH: 0,
-            frame: { x: Math.round((w - sw) / 2), y: Math.round((h - sh) / 2), w: sw, h: sh },
+            frame: { x: x + (w - sw) / 2, y: y + (h - sh) / 2, w: sw, h: sh },
             rotation: 0,
             placement: { x: 0, y: 0, scale: 1 },
             opacity: 1,
-            zIndex: maxZIndex(s.document.layers) + 1,
+            zIndex: maxZIndex(document.layers) + 1,
             fit: 'cover',
           };
           return {
-            document: { ...s.document, frameLocked: false, layers: [...s.document.layers, layer] },
+            ...updateDocument(s, (doc) => ({ ...doc, frameLocked: false, layers: [...doc.layers, layer] })),
             selectedLayerId: layer.id,
           };
         }),
@@ -316,8 +393,8 @@ export const useEditorStore = create<EditorState>()(
       setZoom: (zoom) => set(() => ({ zoom })),
     }),
     {
-      // Only the document is undoable; selection/zoom/library are transient.
-      partialize: (state) => ({ document: state.document }),
+      partialize: (state) => ({ album: state.album }),
+      equality: (previous, current) => previous.album === current.album,
       limit: 100,
     },
   ),
@@ -326,8 +403,25 @@ export const useEditorStore = create<EditorState>()(
 // --- history helpers (zundo temporal store) ---
 const temporalStore = useEditorStore.temporal;
 
-export const undo = (): void => void temporalStore.getState().undo();
-export const redo = (): void => void temporalStore.getState().redo();
+function restoreRelevantSelection() {
+  const state = useEditorStore.getState();
+  const spread = selectActiveSpread(state);
+  if (spread.id !== state.activeSpreadId) {
+    state.selectSpread(spread.id);
+  } else if (state.selectedLayerId && !spread.document.layers.some(({ id }) => id === state.selectedLayerId)) {
+    state.selectLayer(null);
+  }
+}
+
+export function undo(): void {
+  temporalStore.getState().undo();
+  restoreRelevantSelection();
+}
+
+export function redo(): void {
+  temporalStore.getState().redo();
+  restoreRelevantSelection();
+}
 
 /** React hook for reactive undo/redo availability. */
 export function useHistory() {

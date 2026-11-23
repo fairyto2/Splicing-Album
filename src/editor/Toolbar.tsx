@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { useEditorStore, undo, redo, useHistory } from '@/state/editorStore';
+import { selectActiveSpread, useEditorStore, undo, redo, useHistory } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import type { Lang } from '@/i18n';
-import { builtInTemplates, parseTemplate, serializeTemplate, templateFromDocument } from '@/data/template';
-import { parseDocument, serializeDocument } from '@/data/document';
+import { builtInTemplates, parseTemplate, serializeTemplate } from '@/data/template';
+import { parseAlbum, serializeAlbum, templateFromSpreadView } from '@/data/album';
 import { openJsonText, saveBytes } from '@/platform';
 import { fileToImageInfo } from './imageUtils';
 import { ExportDialog } from './ExportDialog';
@@ -11,12 +11,15 @@ import { SaveTemplateDialog } from './SaveTemplateDialog';
 import { useIsMobile } from '@/lib/useMediaQuery';
 
 export function Toolbar() {
-  const doc = useEditorStore((s) => s.document);
+  const spread = useEditorStore(selectActiveSpread);
+  const album = useEditorStore((s) => s.album);
+  const spreadView = useEditorStore((s) => s.spreadView);
+  const doc = spread.document;
   const addPhoto = useEditorStore((s) => s.addPhoto);
   const setCanvas = useEditorStore((s) => s.setCanvas);
   const applyTemplate = useEditorStore((s) => s.applyTemplate);
-  const loadDocument = useEditorStore((s) => s.loadDocument);
-  const frameLocked = useEditorStore((s) => s.document.frameLocked);
+  const loadAlbum = useEditorStore((s) => s.loadAlbum);
+  const frameLocked = doc.frameLocked;
   const setFrameLocked = useEditorStore((s) => s.setFrameLocked);
   const newTemplate = useEditorStore((s) => s.newTemplate);
   const addSlot = useEditorStore((s) => s.addSlot);
@@ -39,7 +42,7 @@ export function Toolbar() {
   };
 
   const exportTemplate = async () => {
-    const tpl = templateFromDocument(doc, t('saveTpl.placeholder'));
+    const tpl = templateFromSpreadView(spread, spreadView, t('saveTpl.placeholder'));
     await saveBytes(
       'template.json',
       new TextEncoder().encode(serializeTemplate(tpl)),
@@ -60,19 +63,9 @@ export function Toolbar() {
   const saveDoc = async () => {
     await saveBytes(
       'album.json',
-      new TextEncoder().encode(serializeDocument(doc)),
+      new TextEncoder().encode(serializeAlbum(album)),
       'application/json',
     );
-  };
-
-  const loadDoc = async () => {
-    const text = await openJsonText();
-    if (!text) return;
-    try {
-      loadDocument(parseDocument(text));
-    } catch (e) {
-      alert(t('alert.invalidDocument', { msg: (e as Error).message }));
-    }
   };
 
   const isMobile = useIsMobile();
@@ -206,7 +199,7 @@ export function Toolbar() {
           const f = e.target.files?.[0];
           if (f) {
             try {
-              loadDocument(parseDocument(await f.text()));
+              loadAlbum(parseAlbum(await f.text()));
             } catch (err) {
               alert(t('alert.invalidDocument', { msg: (err as Error).message }));
             }

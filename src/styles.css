@@ -117,6 +117,50 @@ input.num {
   min-height: 0;
 }
 
+.album-pages {
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 6px 10px;
+}
+
+.album-page-actions,
+.album-page-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.album-page-actions {
+  white-space: nowrap;
+}
+
+.album-page-strip {
+  padding: 5px 1px 1px;
+}
+
+.album-page {
+  min-width: 66px;
+  min-height: 63px;
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  font-size: 11px;
+  padding: 3px 6px;
+}
+
+.album-page[aria-current='page'] {
+  border-color: var(--accent);
+  background: #26354e;
+}
+
+.spread-thumbnail {
+  display: block;
+  background: white;
+}
+
 /* ---------- Library (left) ---------- */
 .library {
   width: 220px;

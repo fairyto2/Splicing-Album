@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useEditorStore } from '@/state/editorStore';
+import { selectDocument, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import { exportDocument } from '@/export/ExportService';
 import type { LoadedImages } from '@/export/render';
@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function ExportDialog({ open, onClose }: Props) {
-  const doc = useEditorStore((s) => s.document);
+  const doc = useEditorStore(selectDocument);
   const [dpi, setDpi] = useState(doc.canvas.dpi);
   const [colorMode, setColorMode] = useState<'cmyk' | 'rgb'>('cmyk');
   const [busy, setBusy] = useState(false);

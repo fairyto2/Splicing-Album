@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AlbumPages } from './editor/AlbumPages';
 import { Toolbar } from './editor/Toolbar';
 import { CanvasStage } from './editor/CanvasStage';
 import { LayerPanel } from './editor/LayerPanel';
@@ -12,17 +13,17 @@ export function App() {
   const isMobile = useIsMobile();
 
   if (!isMobile) {
-  // Desktop: fixed 3-column layout.
-  return (
-    <div className="app">
-      <Toolbar />
-      <div className="workspace">
-        <LibraryPanel />
-        <CanvasStage />
-        <LayerPanel />
+    return (
+      <div className="app">
+        <Toolbar />
+        <div className="workspace">
+          <LibraryPanel />
+          <CanvasStage />
+          <LayerPanel />
+        </div>
+        <AlbumPages />
       </div>
-    </div>
-  );
+    );
   }
 
   return <MobileApp />;
@@ -41,6 +42,7 @@ function MobileApp() {
       <div className="workspace mobile">
         <CanvasStage />
       </div>
+      <AlbumPages />
 
       <nav className="mobile-tabs">
         <button

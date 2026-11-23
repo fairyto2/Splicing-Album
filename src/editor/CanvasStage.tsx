@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent } from 'react';
-import { Group, Layer as KLayer, Rect, Stage, Transformer } from 'react-konva';
+import { Group, Layer as KLayer, Line, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
-import { useEditorStore } from '@/state/editorStore';
+import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import type { Layer as LayerT } from '@/data/types';
-import { canvasDesignSize, mmToPx, zoomPlacement } from '@/data/geometry';
+import { spreadViewBounds } from '@/data/album';
+import { mmToPx, zoomPlacement } from '@/data/geometry';
 import { PhotoLayer } from './PhotoLayer';
 
 /** Transform a canvas-space point into a layer's unrotated frame-local space. */
@@ -29,7 +30,9 @@ function pointInLayerFrame(x: number, y: number, layer: LayerT): boolean {
 }
 
 export function CanvasStage() {
-  const doc = useEditorStore((s) => s.document);
+  const spread = useEditorStore(selectActiveSpread);
+  const view = useEditorStore((s) => s.spreadView);
+  const doc = spread.document;
   const selectedLayerId = useEditorStore((s) => s.selectedLayerId);
   const library = useEditorStore((s) => s.library);
   const selectLayer = useEditorStore((s) => s.selectLayer);
@@ -49,8 +52,13 @@ export function CanvasStage() {
     else nodesRef.current.delete(id);
   };
 
-  const { w: dw, h: dh } = canvasDesignSize(doc.canvas);
+  const { w: dw, h: dh } = spreadViewBounds(spread, 'spread');
+  const bounds = spreadViewBounds(spread, view);
+  const { x: viewX, w: viewWidth } = bounds;
   const bleedPx = mmToPx(doc.canvas.bleedMM, doc.canvas.dpi);
+  const singleSide = spread.pageCount === 2 && view !== 'spread';
+  const clipX = viewX - (view === 'left' ? bleedPx : 0);
+  const clipWidth = viewWidth + bleedPx;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -63,13 +71,13 @@ export function CanvasStage() {
   }, []);
 
   useEffect(() => {
-    if (vp.w && vp.h && dw && dh) {
-      const fit = Math.min(vp.w / dw, vp.h / dh) * 0.9;
+    if (vp.w && vp.h && viewWidth && dh) {
+      const fit = Math.min(vp.w / viewWidth, vp.h / dh) * 0.9;
       if (Number.isFinite(fit) && fit > 0) setZoom(fit);
     }
-  }, [vp.w, vp.h, dw, dh]);
+  }, [vp.w, vp.h, viewWidth, dh, view]);
 
-  const offsetX = (vp.w - dw * zoom) / 2;
+  const offsetX = (vp.w - viewWidth * zoom) / 2 - viewX * zoom;
   const offsetY = (vp.h - dh * zoom) / 2;
 
   // Attach the Transformer only in free mode (frames unlocked).
@@ -95,6 +103,7 @@ export function CanvasStage() {
     if (!pointer) return;
     const dx = (pointer.x - offsetX) / zoom;
     const dy = (pointer.y - offsetY) / zoom;
+    if (singleSide && (dx < clipX || dx > clipX + clipWidth)) return;
     const top = [...doc.layers]
       .sort((a, b) => b.zIndex - a.zIndex)
       .find((l) => l.imageW > 0 && pointInLayerFrame(dx, dy, l));
@@ -127,6 +136,7 @@ export function CanvasStage() {
     const rect = stage.container().getBoundingClientRect();
     const dx = (e.clientX - rect.left - offsetX) / zoom;
     const dy = (e.clientY - rect.top - offsetY) / zoom;
+    if (singleSide && (dx < clipX || dx > clipX + clipWidth)) return;
     const slot = [...doc.layers]
       .sort((a, b) => b.zIndex - a.zIndex)
       .find((l) => pointInLayerFrame(dx, dy, l));
@@ -175,7 +185,13 @@ export function CanvasStage() {
           onWheel={handleWheel}
         >
           <KLayer>
-            <Group x={offsetX} y={offsetY} scaleX={zoom} scaleY={zoom}>
+            <Group
+              x={offsetX}
+              y={offsetY}
+              scaleX={zoom}
+              scaleY={zoom}
+              clip={singleSide ? { x: clipX, y: -bleedPx, width: clipWidth, height: dh + bleedPx * 2 } : undefined}
+            >
               <Rect
                 name="background"
                 x={0}
@@ -212,6 +228,11 @@ export function CanvasStage() {
                   registerNode={registerNode}
                 />
               ))}
+
+              {spread.pageCount === 2 && !singleSide && (
+                <Line points={[dw / 2, 0, dw / 2, dh]} stroke="#4f80d4" strokeWidth={1 / zoom}
+                  dash={[6 / zoom, 4 / zoom]} listening={false} />
+              )}
 
               <Transformer
                 ref={trRef}

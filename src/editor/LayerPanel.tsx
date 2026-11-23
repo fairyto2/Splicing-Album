@@ -1,8 +1,8 @@
-import { useEditorStore } from '@/state/editorStore';
+import { selectDocument, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 
 export function LayerPanel() {
-  const doc = useEditorStore((s) => s.document);
+  const doc = useEditorStore(selectDocument);
   const selectedLayerId = useEditorStore((s) => s.selectedLayerId);
   const selectLayer = useEditorStore((s) => s.selectLayer);
   const removeLayer = useEditorStore((s) => s.removeLayer);
