@@ -13,6 +13,7 @@ export function LayerPanel() {
   const moveLayerZ = useEditorStore((s) => s.moveLayerZ);
   const setLayerOpacity = useEditorStore((s) => s.setLayerOpacity);
   const setLayerFit = useEditorStore((s) => s.setLayerFit);
+  const fillBleed = useEditorStore((s) => s.fillBleed);
   const setLayerRotation = useEditorStore((s) => s.setLayerRotation);
   const addText = useEditorStore((s) => s.addText);
   const setLayerText = useEditorStore((s) => s.setLayerText);
@@ -149,6 +150,13 @@ export function LayerPanel() {
           </div>
           {!selected.text && selected.imageSrc === '' && <p className="hint">{t('layers.emptySlotHint')}</p>}
           {missingPhoto && <PhotoRelink key={selected.id} layer={selected} />}
+          {selected.imageSrc && !missingPhoto && (
+            <button type="button" disabled={doc.frameLocked}
+              title={doc.frameLocked ? t('print.unlockToFill') : undefined}
+              onClick={() => fillBleed(selected.id)}>
+              {t('print.fillBleed')}
+            </button>
+          )}
         </div>
       )}
     </aside>

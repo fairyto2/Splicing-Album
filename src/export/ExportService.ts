@@ -7,7 +7,7 @@ import { writeCmykTiff } from './tiff/writeCmykTiff';
 export interface ExportOptions {
   dpi: number;
   colorMode: 'cmyk' | 'rgb';
-  /** Defaults to MatrixCmykConverter. Inject LcmsWasmConverter once wired. */
+  /** Defaults to matrix separation. Supply an ICC converter to match a print condition. */
   converter?: ColorConverter;
 }
 
@@ -55,8 +55,8 @@ export async function exportDocument(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas context unavailable');
   const { data } = ctx.getImageData(0, 0, width, height);
-  const converter = opts.converter ?? new MatrixCmykConverter();
+  const converter: ColorConverter = opts.converter ?? new MatrixCmykConverter();
   const cmyk = converter.rgbaToCmyk(data, width, height);
-  const bytes = writeCmykTiff(cmyk, { width, height, dpi: opts.dpi });
+  const bytes = writeCmykTiff(cmyk, { width, height, dpi: opts.dpi, icc: converter.icc });
   return { bytes, mime: 'image/tiff', ext: 'tif', width, height };
 }

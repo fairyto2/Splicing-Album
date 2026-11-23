@@ -149,13 +149,6 @@ export function Toolbar() {
         value={doc.canvas.dpi}
         onChange={(e) => setCanvas({ dpi: Number(e.target.value) })}
       />
-      <input
-        className="num"
-        type="number"
-        value={doc.canvas.bleedMM}
-        title={t('toolbar.bleed')}
-        onChange={(e) => setCanvas({ bleedMM: Number(e.target.value) })}
-      />
       <button
         className={frameLocked ? 'primary' : ''}
         title={frameLocked ? t('toolbar.framesLocked') : t('toolbar.lockFrames')}

@@ -33,6 +33,22 @@ describe('automatic album layout', () => {
     expect(plan.map((page) => page.spread.document.layers.length)).toEqual([3, 3]);
   });
 
+  it('fills the photo frames and preserves editable title slots from custom templates', () => {
+    const template = {
+      ...templates[0],
+      textSlots: [{
+        frame: { x: 50, y: 75, w: 250, h: 100 },
+        order: 0, rotation: 0, opacity: 1,
+        style: { role: 'title' as const, color: '#141414', fontSizePt: 24 },
+      }],
+    };
+    const [page] = planAlbumLayout(photos.slice(0, 1), [template], 1);
+    const [title, image] = page.spread.document.layers;
+    expect(title.text?.role).toBe('title');
+    expect(title.imageSrc).toBe('');
+    expect(image.imageSrc).toBe(photos[0].src);
+  });
+
   it('keeps generated pages editable and appends them as a single undoable action', () => {
     const editor = useEditorStore.getState;
     editor().loadDocument(createDocument());

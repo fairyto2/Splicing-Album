@@ -31,6 +31,9 @@ export interface CanvasSpec {
   heightMM: number;
   dpi: number;
   bleedMM: number;
+  safeMarginMM?: number;
+  bindingMarginMM?: number;
+  bindingEdge?: 'left' | 'right';
 }
 
 /**
@@ -98,7 +101,6 @@ export interface LibraryImage {
   name?: string;
   w: number;
   h: number;
-  name?: string;
 }
 
 export interface TemplateTextSlot {
