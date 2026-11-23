@@ -3,9 +3,15 @@ import { v4 as uuid } from 'uuid';
 import { useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import { filterLibrary, indexPhotoUses, type PhotoUsageFilter } from '@/data/photoUsage';
+import type { LibraryImage } from '@/data/types';
 import { fileToImageInfo } from './imageUtils';
 
-export function LibraryPanel({ onLocate }: { onLocate?: () => void } = {}) {
+interface Props {
+  onChoosePhoto?(image: LibraryImage): void;
+  onLocate?(): void;
+}
+
+export function LibraryPanel({ onChoosePhoto, onLocate }: Props) {
   const library = useEditorStore((s) => s.library);
   const album = useEditorStore((s) => s.album);
   const selectSpread = useEditorStore((s) => s.selectSpread);
@@ -33,7 +39,7 @@ export function LibraryPanel({ onLocate }: { onLocate?: () => void } = {}) {
   return (
     <aside className="library">
       <div className="library-head">
-        <h2>{t('library.title')}</h2>
+        <h2>{t(onChoosePhoto ? 'canvas.choosePhoto' : 'library.title')}</h2>
         <button onClick={() => clearLibrary()} disabled={!library.length} title={t('library.clearTitle')}>
           {t('common.clear')}
         </button>
@@ -67,7 +73,7 @@ export function LibraryPanel({ onLocate }: { onLocate?: () => void } = {}) {
         </div>
       )}
       {library.length === 0 ? (
-        <p className="muted">{t('library.empty')}</p>
+        <p className="muted">{t(onChoosePhoto ? 'library.emptyPicker' : 'library.empty')}</p>
       ) : visible.length === 0 ? (
         <p className="muted">{t('library.noMatches')}</p>
       ) : (
@@ -79,15 +85,20 @@ export function LibraryPanel({ onLocate }: { onLocate?: () => void } = {}) {
               <div key={item.id} className="library-entry">
                 <div
                   className="library-item"
-                  draggable
+                  draggable={!onChoosePhoto}
                   onDragStart={(e) => {
                     e.dataTransfer.setData('application/x-library-id', item.id);
                     e.dataTransfer.setData('text/plain', item.id);
                     e.dataTransfer.effectAllowed = 'copy';
                   }}
-                  title={t('library.dragHint', { w: item.w, h: item.h })}
+                  title={onChoosePhoto ? undefined : t('library.dragHint', { w: item.w, h: item.h })}
                 >
-                  <img src={item.src} alt="" draggable={false} loading="lazy" />
+                  {onChoosePhoto ? (
+                    <button type="button" className="library-thumbnail" aria-label={t('library.pickPhoto', { name })}
+                      onClick={() => onChoosePhoto(item)}>
+                      <img src={item.src} alt="" draggable={false} loading="lazy" />
+                    </button>
+                  ) : <img src={item.src} alt="" draggable={false} loading="lazy" />}
                   <button
                     className="remove"
                     title={t('library.remove')}

@@ -1,4 +1,6 @@
-import type { CanvasSpec, Fit, ImagePlacement, Rect } from './types';
+import type { CanvasSpec, Fit, ImagePlacement, Layer, Rect } from './types';
+
+export type Point = { x: number; y: number };
 
 export const MM_PER_INCH = 25.4;
 
@@ -151,9 +153,20 @@ export function clampPlacement(
   return { x, y, scale };
 }
 
+/** Design coordinates relative to the unrotated top-left of a photo frame. */
+export function toFrameLocal(point: Point, layer: Pick<Layer, 'frame' | 'rotation'>): Point {
+  const { x, y, w, h } = layer.frame;
+  const dx = point.x - (x + w / 2);
+  const dy = point.y - (y + h / 2);
+  const angle = -layer.rotation * Math.PI / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: w / 2 + dx * cos - dy * sin, y: h / 2 + dx * sin + dy * cos };
+}
+
 /**
- * Zoom an image around a frame-local anchor point so that point stays under the
- * cursor. Scale is clamped to [coverScale, coverScale * 12].
+ * Zoom around the cursor or move the anchored source pixel with a pinch centre.
+ * Scale is clamped to [coverScale, coverScale * 12].
  */
 export function zoomPlacement(
   p: ImagePlacement,
@@ -163,13 +176,14 @@ export function zoomPlacement(
   factor: number,
   anchorX: number,
   anchorY: number,
+  target: Point = { x: anchorX, y: anchorY },
 ): ImagePlacement {
   const minScale = coverScale(imageW, imageH, frame.w, frame.h);
   const maxScale = minScale * 12;
   const newScale = clamp(p.scale * factor, minScale, maxScale);
   const k = newScale / p.scale;
-  const nx = anchorX - (anchorX - p.x) * k;
-  const ny = anchorY - (anchorY - p.y) * k;
+  const nx = target.x - (anchorX - p.x) * k;
+  const ny = target.y - (anchorY - p.y) * k;
   return clampPlacement({ x: nx, y: ny, scale: newScale }, imageW, imageH, frame.w, frame.h);
 }
 
