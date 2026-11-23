@@ -5,6 +5,7 @@ import type { CanvasSpec, Document, Fit, ImagePlacement, Layer, LibraryImage, Re
 import { DOCUMENT_VERSION } from '@/data/types';
 import { createDocument, maxZIndex } from '@/data/document';
 import { canvasDesignSize, clampFrameToCanvas, clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle } from '@/data/geometry';
+import { fullBleedPhoto } from '@/data/printGeometry';
 
 export interface EditorState {
   /** The document under edit. This is the only slice tracked by undo/redo. */
@@ -25,6 +26,7 @@ export interface EditorState {
   moveLayerZ(id: string, dir: 'up' | 'down'): void;
   setLayerOpacity(id: string, opacity: number): void;
   setLayerFit(id: string, fit: Fit): void;
+  fillBleed(id: string): void;
   /** Rotate a layer around its frame centre. Degrees, normalized to (-180, 180]. */
   setLayerRotation(id: string, degrees: number): void;
   setCanvas(patch: Partial<CanvasSpec>): void;
@@ -161,6 +163,15 @@ export const useEditorStore = create<EditorState>()(
         })),
 
       updateLayerFrame: (id, frame) => get().updateLayer(id, { frame }),
+
+      fillBleed: (id) => {
+        const { document, updateLayer } = get();
+        if (document.frameLocked) return;
+        const layer = document.layers.find((item) => item.id === id);
+        if (layer?.imageSrc && layer.imageW > 0 && layer.imageH > 0) {
+          updateLayer(id, fullBleedPhoto(document.canvas, layer));
+        }
+      },
 
       setLayerPlacement: (id, placement) =>
         set((s) => ({

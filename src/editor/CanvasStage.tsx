@@ -5,8 +5,11 @@ import type Konva from 'konva';
 import { useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import type { Layer as LayerT } from '@/data/types';
-import { canvasDesignSize, mmToPx, zoomPlacement } from '@/data/geometry';
+import { zoomPlacement } from '@/data/geometry';
+import { printBounds } from '@/data/printGeometry';
 import { PhotoLayer } from './PhotoLayer';
+import { PrintGuides } from './PrintGuides';
+import { PrintSettingsDialog } from './PrintSettingsDialog';
 
 /** Transform a canvas-space point into a layer's unrotated frame-local space. */
 function toFrameLocal(x: number, y: number, layer: LayerT): { x: number; y: number } {
@@ -28,19 +31,22 @@ function pointInLayerFrame(x: number, y: number, layer: LayerT): boolean {
   return p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h;
 }
 
-export function CanvasStage() {
+export function CanvasStage({ pageCount = 1 }: { pageCount?: 1 | 2 }) {
   const doc = useEditorStore((s) => s.document);
   const selectedLayerId = useEditorStore((s) => s.selectedLayerId);
   const library = useEditorStore((s) => s.library);
   const selectLayer = useEditorStore((s) => s.selectLayer);
   const setLayerPlacement = useEditorStore((s) => s.setLayerPlacement);
   const fillSlot = useEditorStore((s) => s.fillSlot);
+  const setCanvas = useEditorStore((s) => s.setCanvas);
   const { t } = useT();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const [vp, setVp] = useState({ w: 0, h: 0 });
   const [zoom, setZoom] = useState(1);
+  const [guidesVisible, setGuidesVisible] = useState(true);
+  const [printSettingsOpen, setPrintSettingsOpen] = useState(false);
 
   const trRef = useRef<Konva.Transformer>(null);
   const nodesRef = useRef<Map<string, Konva.Rect>>(new Map());
@@ -49,8 +55,7 @@ export function CanvasStage() {
     else nodesRef.current.delete(id);
   };
 
-  const { w: dw, h: dh } = canvasDesignSize(doc.canvas);
-  const bleedPx = mmToPx(doc.canvas.bleedMM, doc.canvas.dpi);
+  const { trim, bleed } = printBounds(doc.canvas);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -63,14 +68,14 @@ export function CanvasStage() {
   }, []);
 
   useEffect(() => {
-    if (vp.w && vp.h && dw && dh) {
-      const fit = Math.min(vp.w / dw, vp.h / dh) * 0.9;
+    if (vp.w && vp.h && bleed.w && bleed.h) {
+      const fit = Math.min(vp.w / bleed.w, vp.h / bleed.h) * 0.9;
       if (Number.isFinite(fit) && fit > 0) setZoom(fit);
     }
-  }, [vp.w, vp.h, dw, dh]);
+  }, [vp.w, vp.h, bleed.w, bleed.h]);
 
-  const offsetX = (vp.w - dw * zoom) / 2;
-  const offsetY = (vp.h - dh * zoom) / 2;
+  const offsetX = (vp.w - trim.w * zoom) / 2;
+  const offsetY = (vp.h - trim.h * zoom) / 2;
 
   // Attach the Transformer only in free mode (frames unlocked).
   useEffect(() => {
@@ -155,6 +160,12 @@ export function CanvasStage() {
       }}
       onDrop={handleDrop}
     >
+      <div className="print-controls">
+        <button type="button" aria-pressed={guidesVisible} onClick={() => setGuidesVisible(!guidesVisible)}>
+          {t('print.guides')}
+        </button>
+        <button type="button" onClick={() => setPrintSettingsOpen(true)}>{t('print.settings')}</button>
+      </div>
       <div className="zoom-controls">
         <button onClick={() => setZoom((z) => Math.max(0.05, z * 0.8))} aria-label={t('canvas.zoomOut')}>
           −
@@ -178,40 +189,29 @@ export function CanvasStage() {
             <Group x={offsetX} y={offsetY} scaleX={zoom} scaleY={zoom}>
               <Rect
                 name="background"
-                x={0}
-                y={0}
-                width={dw}
-                height={dh}
+                x={bleed.x}
+                y={bleed.y}
+                width={bleed.w}
+                height={bleed.h}
                 fill="#ffffff"
                 shadowBlur={24 / zoom}
                 shadowColor="rgba(0,0,0,0.45)"
                 shadowOffsetX={0}
                 shadowOffsetY={4 / zoom}
               />
-              {bleedPx > 0 && (
-                <Rect
-                  name="guide"
-                  x={-bleedPx}
-                  y={-bleedPx}
-                  width={dw + bleedPx * 2}
-                  height={dh + bleedPx * 2}
-                  stroke="#ff5a5a"
-                  strokeWidth={1 / zoom}
-                  dash={[6 / zoom, 4 / zoom]}
-                  listening={false}
-                />
-              )}
-
-              {sorted.map((layer) => (
-                <PhotoLayer
-                  key={layer.id}
-                  layer={layer}
-                  selected={layer.id === selectedLayerId}
-                  zoom={zoom}
-                  frameLocked={doc.frameLocked}
-                  registerNode={registerNode}
-                />
-              ))}
+              <Group clipX={bleed.x} clipY={bleed.y} clipWidth={bleed.w} clipHeight={bleed.h}>
+                {sorted.map((layer) => (
+                  <PhotoLayer
+                    key={layer.id}
+                    layer={layer}
+                    selected={layer.id === selectedLayerId}
+                    zoom={zoom}
+                    frameLocked={doc.frameLocked}
+                    registerNode={registerNode}
+                  />
+                ))}
+              </Group>
+              {guidesVisible && <PrintGuides canvas={doc.canvas} pageCount={pageCount} zoom={zoom} />}
 
               <Transformer
                 ref={trRef}
@@ -230,6 +230,10 @@ export function CanvasStage() {
             </Group>
           </KLayer>
         </Stage>
+      )}
+      {printSettingsOpen && (
+        <PrintSettingsDialog canvas={doc.canvas} pageCount={pageCount} onSave={setCanvas}
+          onClose={() => setPrintSettingsOpen(false)} />
       )}
     </div>
   );
