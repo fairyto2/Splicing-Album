@@ -3,7 +3,8 @@ import { selectDocument, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import { exportDocument } from '@/export/ExportService';
 import type { LoadedImages } from '@/export/render';
-import { getLoadedImagesBySrc } from '@/lib/imageCache';
+import { decodeImage } from '@/lib/imageCache';
+import { isMissingProjectPhoto } from '@/lib/projectPhotos';
 import { saveBytes } from '@/platform';
 import { canvasExportSize } from '@/data/geometry';
 
@@ -26,13 +27,13 @@ export function ExportDialog({ open, onClose }: Props) {
   const run = async () => {
     setBusy(true);
     try {
-      const bySrc = getLoadedImagesBySrc();
       const images: LoadedImages = {};
       for (const layer of doc.layers) {
-        if (layer.imageSrc) {
-          const el = bySrc.get(layer.imageSrc);
-          if (el) images[layer.id] = el;
+        if (!layer.imageSrc) continue;
+        if (isMissingProjectPhoto(layer.imageSrc)) {
+          throw new Error(t('project.exportMissingPhoto', { name: layer.name }));
         }
+        images[layer.id] = await decodeImage(layer.imageSrc);
       }
       const result = await exportDocument(doc, images, { dpi, colorMode });
       const name = `splicing-album-${doc.canvas.widthMM}x${doc.canvas.heightMM}.${result.ext}`;

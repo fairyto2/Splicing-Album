@@ -2,6 +2,7 @@ import { create, useStore } from 'zustand';
 import { temporal } from 'zundo';
 import { v4 as uuid } from 'uuid';
 import type { CanvasSpec, Document, Fit, ImagePlacement, Layer, LibraryImage, Rect, Template } from '@/data/types';
+import type { ProjectContents } from '@/data/project';
 import { createDocument, maxZIndex } from '@/data/document';
 import { clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle } from '@/data/geometry';
 import {
@@ -15,7 +16,7 @@ export interface EditorState {
   spreadView: SpreadView;
   selectedLayerId: string | null;
   zoom: number;
-  /** Working image library (待选图库) — a palette, not persisted in the document. */
+  /** Working image library, saved with the project. */
   library: LibraryImage[];
 
   // --- document mutators (each creates one undo entry) ---
@@ -23,6 +24,7 @@ export interface EditorState {
   /** Fill an empty template-slot layer with an image, cover-fit. */
   fillSlot(id: string, src: string, naturalW: number, naturalH: number): void;
   updateLayer(id: string, patch: Partial<Layer>): void;
+  relinkPhoto(id: string, expectedSrc: string, photo: { src: string; w: number; h: number }): void;
   updateLayerFrame(id: string, frame: Rect): void;
   setLayerPlacement(id: string, placement: ImagePlacement): void;
   removeLayer(id: string): void;
@@ -206,6 +208,20 @@ export const useEditorStore = create<EditorState>()(
           ...doc,
           layers: mutateLayer(doc.layers, id, (layer) => ({ ...layer, ...patch })),
         }))),
+
+      relinkPhoto: (id, expectedSrc, photo) => {
+        const layer = selectDocument(get()).layers.find((item) => item.id === id && item.imageSrc === expectedSrc);
+        if (!layer) throw new Error('The original photo layer is no longer active');
+        if (layer.imageW <= 0 || layer.imageH <= 0 || layer.imageW * photo.h !== layer.imageH * photo.w) {
+          throw new Error('Choose a photo with the same proportions as the original');
+        }
+        get().updateLayer(id, {
+          imageSrc: photo.src,
+          imageW: photo.w,
+          imageH: photo.h,
+          placement: { ...layer.placement, scale: layer.placement.scale * layer.imageW / photo.w },
+        });
+      },
 
       updateLayerFrame: (id, frame) => get().updateLayer(id, { frame }),
 
@@ -402,6 +418,17 @@ export const useEditorStore = create<EditorState>()(
 
 // --- history helpers (zundo temporal store) ---
 const temporalStore = useEditorStore.temporal;
+
+export function loadEditorProject({ document: album, library }: ProjectContents<Album>): void {
+  useEditorStore.setState({
+    album,
+    library,
+    activeSpreadId: album.spreads[0].id,
+    spreadView: 'spread',
+    selectedLayerId: null,
+  });
+  temporalStore.getState().clear();
+}
 
 function restoreRelevantSelection() {
   const state = useEditorStore.getState();

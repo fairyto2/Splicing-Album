@@ -4,11 +4,6 @@ import { useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import { fileToImageInfo } from './imageUtils';
 
-/**
- * 待选图库 — a working palette of images. Import images here first, then drag
- * any thumbnail onto a canvas frame (template slot) to fill it. The library is
- * session-local and lives outside the document.
- */
 export function LibraryPanel() {
   const library = useEditorStore((s) => s.library);
   const addToLibrary = useEditorStore((s) => s.addToLibrary);
@@ -22,8 +17,8 @@ export function LibraryPanel() {
     const items = [];
     for (const file of Array.from(files)) {
       if (!file.type.startsWith('image/')) continue;
-      const { src, w, h } = await fileToImageInfo(file);
-      items.push({ id: uuid(), src, w, h });
+      const photo = await fileToImageInfo(file);
+      items.push({ id: uuid(), ...photo });
     }
     if (items.length) addToLibrary(items);
   };

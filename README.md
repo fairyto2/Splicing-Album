@@ -16,6 +16,7 @@ Import photos from a camera or phone, arrange them freely on a **masked multi-la
   - Import / export template JSON.
   - Applying a template **locks frame positions** — you only fill slots and reframe images.
 - **Image library (待选图库)** — import images into a palette, then **drag** them onto template slots. Reframe any image by **drag (pan)** + **scroll (zoom)** within its locked frame.
+- **Project files** — save a `.splicing-album` file to carry the editable layout and original photos, including the working library. The editor restores the last saved local draft on startup. Open a legacy `album.json`, select a layer with a missing original, and use **Relink original photo** to recover it with its crop intact.
 - **Export**
   - Composite at a target DPI with bleed.
   - **CMYK** → uncompressed CMYK **TIFF** (print-ready), or **RGB PNG**.
