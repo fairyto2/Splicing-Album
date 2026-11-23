@@ -19,7 +19,8 @@ Import photos from a camera or phone, arrange them freely on a **masked multi-la
 - **Export**
   - Composite at a target DPI with bleed.
   - **CMYK** → uncompressed CMYK **TIFF** (print-ready), or **RGB PNG**.
-  - CMYK separation is offline (matrix/UCR) behind a swappable `ColorConverter`; `lcms-wasm` ICC conversion is the documented upgrade path.
+  - Select a print shop's `.icc` or `.icm` CMYK output profile in the export dialog. LittleCMS converts sRGB to the selected profile offline and embeds the profile in the TIFF.
+  - Matrix CMYK separation is available for workflows without a specified ICC profile.
   - Cross-platform save: Electron IPC dialogs (desktop) / Capacitor Filesystem (mobile) / browser download.
 - **Multi-language UI** — English and 简体中文, switchable from the toolbar.
 
@@ -100,7 +101,6 @@ electron/      # main / preload / ipc
 
 ## Status & limitations
 
-- CMYK separation is offline matrix/UCR (not ICC-profile-managed yet); `lcms-wasm` integration is the next step behind the existing seam.
 - Layer rotation and tiled (oversized, >32k px) export are deferred.
 - Native Capacitor builds (`cap add ios/android`) require local Xcode / Android SDK — config + `cap sync` are scaffolded only.
 - Desktop packaging is unsigned (no Apple Developer ID); right-click → Open on first launch if macOS warns.
