@@ -381,6 +381,31 @@ button.block {
   margin-top: 4px;
 }
 
+.icc-profile {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.icc-profile input {
+  width: 100%;
+  min-width: 0;
+}
+
+.icc-profile p {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.icc-profile [role='alert'] {
+  color: var(--danger);
+}
+
+.icc-profile button {
+  justify-self: start;
+}
+
 /* ---------- Mobile layout (portrait / narrow) ---------- */
 
 /* Compact mobile toolbar: a short bar of primary actions + a "More" sheet. */

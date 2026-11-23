@@ -1,24 +1,8 @@
-/**
- * RGB → CMYK color conversion.
- *
- * The browser Canvas API only outputs RGB. To produce a print file we convert
- * the composited RGBA pixels to 4-channel CMYK. This module defines the
- * swappable `ColorConverter` interface so the conversion strategy can change
- * without touching the editor or the renderer.
- *
- * MVP ships with `MatrixCmykConverter` — a pure-JS, fully offline separation
- * with under-color removal (UCR). It is NOT ICC-profile-managed, but it yields
- * valid, deterministic 4-channel CMYK (white → 0 ink, black → K-only) with zero
- * external dependencies and no native modules — so the same path runs on
- * desktop and mobile.
- *
- * Upgrade path: a `LcmsWasmConverter` (see ./lcms.ts) using `lcms-wasm` with
- * real ICC profiles (sRGB → FOGRA39/PSO Coated v3) implements the same
- * interface and can replace the matrix converter behind `ExportService`.
- */
-
+/** Convert composited sRGB canvas pixels to four-channel CMYK. */
 export interface ColorConverter {
   readonly id: string;
+  /** Exact output ICC bytes used by the transform, when color is profile-managed. */
+  readonly icc?: Uint8Array;
   rgbaToCmyk(rgba: Uint8ClampedArray, width: number, height: number): Uint8Array;
 }
 

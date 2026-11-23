@@ -35,8 +35,9 @@ Avoid `@capacitor-community/electron` (known Vite breakage) — Electron is driv
 
 **Platform file I/O:** `src/platform.ts` — `saveBytes` / `openJsonText` work on desktop (Electron IPC via the `desktop` contextBridge), mobile (Capacitor Filesystem, dynamic-imported so it stays a lazy chunk on web), and plain web (browser download / file input).
 
-### CMYK: what shipped vs. the goal
-MVP ships `MatrixCmykConverter` — a pure-JS, fully offline RGB→CMYK separation with under-color removal. It is **not ICC-profile-managed** but produces valid, deterministic 4-channel CMYK with zero native deps (so it runs on desktop *and* mobile). `src/export/lcms.ts` (`LcmsWasmConverter`) is the documented upgrade to real ICC conversion via `lcms-wasm`; it implements the same `ColorConverter` interface and drops into `ExportService` once wired. This was the chosen direction; the seam is in place.
+### CMYK color conversion
+
+`LcmsWasmConverter` converts sRGB canvas pixels to the chosen CMYK ICC profile using relative colorimetric rendering and black-point compensation. `ExportService` embeds the selected profile in TIFF. `MatrixCmykConverter` provides matrix separation for workflows without a specified print profile. Both converters run offline on desktop and mobile.
 
 ## Commands
 
