@@ -3,19 +3,18 @@ import { useEditorStore, undo, redo, useHistory } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import type { Lang } from '@/i18n';
 import { builtInTemplates, parseTemplate, serializeTemplate, templateFromDocument } from '@/data/template';
-import { parseDocument, serializeDocument } from '@/data/document';
 import { openJsonText, saveBytes } from '@/platform';
 import { fileToImageInfo } from './imageUtils';
 import { ExportDialog } from './ExportDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
 import { useIsMobile } from '@/lib/useMediaQuery';
+import { ProjectControls } from './ProjectControls';
 
 export function Toolbar() {
   const doc = useEditorStore((s) => s.document);
   const addPhoto = useEditorStore((s) => s.addPhoto);
   const setCanvas = useEditorStore((s) => s.setCanvas);
   const applyTemplate = useEditorStore((s) => s.applyTemplate);
-  const loadDocument = useEditorStore((s) => s.loadDocument);
   const frameLocked = useEditorStore((s) => s.document.frameLocked);
   const setFrameLocked = useEditorStore((s) => s.setFrameLocked);
   const newTemplate = useEditorStore((s) => s.newTemplate);
@@ -27,7 +26,6 @@ export function Toolbar() {
   const [showExport, setShowExport] = useState(false);
   const [showSaveTpl, setShowSaveTpl] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
-  const docInput = useRef<HTMLInputElement>(null);
 
   const onPickPhotos = async (files: FileList | null) => {
     if (!files) return;
@@ -54,24 +52,6 @@ export function Toolbar() {
       applyTemplate(parseTemplate(text));
     } catch (e) {
       alert(t('alert.invalidTemplate', { msg: (e as Error).message }));
-    }
-  };
-
-  const saveDoc = async () => {
-    await saveBytes(
-      'album.json',
-      new TextEncoder().encode(serializeDocument(doc)),
-      'application/json',
-    );
-  };
-
-  const loadDoc = async () => {
-    const text = await openJsonText();
-    if (!text) return;
-    try {
-      loadDocument(parseDocument(text));
-    } catch (e) {
-      alert(t('alert.invalidDocument', { msg: (e as Error).message }));
     }
   };
 
@@ -191,29 +171,7 @@ export function Toolbar() {
       <button onClick={redo} disabled={!canRedo} title={t('toolbar.redo')}>
         ↷
       </button>
-      <button onClick={saveDoc} title={t('toolbar.saveDoc')}>
-        {t('toolbar.saveDoc')}
-      </button>
-      <button onClick={() => docInput.current?.click()} title={t('toolbar.open')}>
-        {t('toolbar.open')}
-      </button>
-      <input
-        ref={docInput}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (f) {
-            try {
-              loadDocument(parseDocument(await f.text()));
-            } catch (err) {
-              alert(t('alert.invalidDocument', { msg: (err as Error).message }));
-            }
-          }
-          e.target.value = '';
-        }}
-      />
+      <ProjectControls />
     </div>
   );
 

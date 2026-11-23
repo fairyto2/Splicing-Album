@@ -22,14 +22,24 @@ export function serializeDocument(doc: Document): string {
 }
 
 export function parseDocument(json: string): Document {
-  const data = JSON.parse(json);
-  if (!data || data.version !== DOCUMENT_VERSION) {
-    throw new Error(`Unsupported document version: ${data?.version}`);
+  return parseDocumentValue(JSON.parse(json));
+}
+
+export function parseDocumentValue(value: unknown): Document {
+  if (!value || typeof value !== 'object' || !('version' in value) || value.version !== DOCUMENT_VERSION) {
+    throw new Error('Unsupported document version');
   }
-  if (!data.canvas || !Array.isArray(data.layers)) {
+  if (!('canvas' in value) || !value.canvas || !('layers' in value) || !Array.isArray(value.layers)) {
     throw new Error('Invalid document: missing canvas or layers');
   }
-  return { ...data, frameLocked: data.frameLocked === true } as Document;
+  if (value.layers.some((layer) => !layer || typeof layer.imageSrc !== 'string')) {
+    throw new Error('Invalid document: missing layer image source');
+  }
+  return {
+    ...value,
+    layers: value.layers.map((layer) => ({ ...layer, rotation: Number.isFinite(layer.rotation) ? layer.rotation : 0 })),
+    frameLocked: 'frameLocked' in value && value.frameLocked === true,
+  } as Document;
 }
 
 /** Highest zIndex currently in use (0 for an empty document). */

@@ -1,5 +1,7 @@
 import { useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
+import { isMissingProjectPhoto } from '@/lib/projectPhotos';
+import { PhotoRelink } from './PhotoRelink';
 
 export function LayerPanel() {
   const doc = useEditorStore((s) => s.document);
@@ -14,6 +16,7 @@ export function LayerPanel() {
 
   const layersTopFirst = [...doc.layers].sort((a, b) => b.zIndex - a.zIndex);
   const selected = doc.layers.find((l) => l.id === selectedLayerId);
+  const missingPhoto = selected && isMissingProjectPhoto(selected.imageSrc);
 
   return (
     <aside className="layers">
@@ -111,6 +114,7 @@ export function LayerPanel() {
             </button>
           </div>
           {selected.imageSrc === '' && <p className="hint">{t('layers.emptySlotHint')}</p>}
+          {missingPhoto && <PhotoRelink key={selected.id} layer={selected} />}
         </div>
       )}
     </aside>

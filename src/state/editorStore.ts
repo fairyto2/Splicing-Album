@@ -2,6 +2,7 @@ import { create, useStore } from 'zustand';
 import { temporal } from 'zundo';
 import { v4 as uuid } from 'uuid';
 import type { CanvasSpec, Document, Fit, ImagePlacement, Layer, LibraryImage, Rect, Template } from '@/data/types';
+import type { ProjectContents } from '@/data/project';
 import { DOCUMENT_VERSION } from '@/data/types';
 import { createDocument, maxZIndex } from '@/data/document';
 import { canvasDesignSize, clampFrameToCanvas, clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle } from '@/data/geometry';
@@ -11,7 +12,7 @@ export interface EditorState {
   document: Document;
   selectedLayerId: string | null;
   zoom: number;
-  /** Working image library (待选图库) — a palette, not persisted in the document. */
+  /** Working image library, saved with the project. */
   library: LibraryImage[];
 
   // --- document mutators (each creates one undo entry) ---
@@ -19,6 +20,7 @@ export interface EditorState {
   /** Fill an empty template-slot layer with an image, cover-fit. */
   fillSlot(id: string, src: string, naturalW: number, naturalH: number): void;
   updateLayer(id: string, patch: Partial<Layer>): void;
+  relinkPhoto(id: string, expectedSrc: string, photo: { src: string; w: number; h: number }): void;
   updateLayerFrame(id: string, frame: Rect): void;
   setLayerPlacement(id: string, placement: ImagePlacement): void;
   removeLayer(id: string): void;
@@ -159,6 +161,20 @@ export const useEditorStore = create<EditorState>()(
         set((s) => ({
           document: { ...s.document, layers: mutateLayer(s.document.layers, id, (l) => ({ ...l, ...patch })) },
         })),
+
+      relinkPhoto: (id, expectedSrc, photo) => {
+        const layer = get().document.layers.find((item) => item.id === id && item.imageSrc === expectedSrc);
+        if (!layer) throw new Error('The original photo layer is no longer active');
+        if (layer.imageW <= 0 || layer.imageH <= 0 || layer.imageW * photo.h !== layer.imageH * photo.w) {
+          throw new Error('Choose a photo with the same proportions as the original');
+        }
+        get().updateLayer(id, {
+          imageSrc: photo.src,
+          imageW: photo.w,
+          imageH: photo.h,
+          placement: { ...layer.placement, scale: layer.placement.scale * layer.imageW / photo.w },
+        });
+      },
 
       updateLayerFrame: (id, frame) => get().updateLayer(id, { frame }),
 
@@ -325,6 +341,11 @@ export const useEditorStore = create<EditorState>()(
 
 // --- history helpers (zundo temporal store) ---
 const temporalStore = useEditorStore.temporal;
+
+export function loadEditorProject({ document, library }: ProjectContents<Document>): void {
+  useEditorStore.setState({ document, library, selectedLayerId: null });
+  temporalStore.getState().clear();
+}
 
 export const undo = (): void => void temporalStore.getState().undo();
 export const redo = (): void => void temporalStore.getState().redo();

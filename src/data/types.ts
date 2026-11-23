@@ -80,12 +80,13 @@ export interface Document {
   frameLocked: boolean;
 }
 
-/** An image in the working library (待选图库) — a palette, not part of the document. */
+/** An image in the project's working library. */
 export interface LibraryImage {
   id: string;
   src: string;
   w: number;
   h: number;
+  name?: string;
 }
 
 /**

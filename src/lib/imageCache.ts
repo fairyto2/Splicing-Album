@@ -10,8 +10,9 @@ import { useEffect, useReducer } from 'react';
 const cache = new Map<string, HTMLImageElement>();
 const listeners = new Map<string, Set<() => void>>();
 
-function load(src: string): void {
-  if (!src || cache.has(src)) return;
+function load(src: string): HTMLImageElement {
+  const existing = cache.get(src);
+  if (existing) return existing;
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => {
@@ -19,12 +20,19 @@ function load(src: string): void {
   };
   img.src = src;
   cache.set(src, img);
+  return img;
 }
 
 export function getCachedImage(src: string): HTMLImageElement | undefined {
   const img = cache.get(src);
   if (img && img.complete && img.naturalWidth > 0) return img;
   return undefined;
+}
+
+export async function loadImage(src: string): Promise<HTMLImageElement> {
+  const img = load(src);
+  await img.decode();
+  return img;
 }
 
 /** React hook: returns the decoded image for `src`, or undefined until loaded. */

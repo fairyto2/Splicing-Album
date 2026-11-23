@@ -33,6 +33,23 @@ body {
   height: 100vh;
 }
 
+.project-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 4px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.project-status-error {
+  color: var(--danger);
+}
+
+.photo-relink .hint {
+  margin: 0 0 6px;
+}
+
 /* ---------- Toolbar ---------- */
 .toolbar {
   display: flex;
