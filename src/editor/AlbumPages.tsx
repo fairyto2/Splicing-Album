@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import type { SpreadView } from '@/data/album';
 import { useT } from '@/i18n';
 import { SpreadThumbnail } from './SpreadThumbnail';
+import { AutomaticLayoutDialog } from './AutomaticLayoutDialog';
 
 const SPREAD_DRAG_TYPE = 'application/x-splicing-album-spread';
 
@@ -15,6 +17,8 @@ export function AlbumPages() {
   const duplicateSpread = useEditorStore((s) => s.duplicateSpread);
   const removeSpread = useEditorStore((s) => s.removeSpread);
   const moveSpread = useEditorStore((s) => s.moveSpread);
+  const hasPhotos = useEditorStore((s) => s.library.length > 0);
+  const [showLayout, setShowLayout] = useState(false);
   const { t } = useT();
   const selectedIndex = spreads.indexOf(active);
   let number = 0;
@@ -24,6 +28,7 @@ export function AlbumPages() {
       <div className="album-page-actions">
         <button onClick={() => addSpread(1)}>{t('pages.addPage')}</button>
         <button onClick={() => addSpread(2)}>{t('pages.addSpread')}</button>
+        <button onClick={() => setShowLayout(true)} disabled={!hasPhotos}>{t('auto.title')}</button>
         <button onClick={() => duplicateSpread(active.id)}>{t('pages.duplicate')}</button>
         <button onClick={() => removeSpread(active.id)} disabled={spreads.length === 1}>{t('common.delete')}</button>
         <button onClick={() => moveSpread(active.id, selectedIndex - 1)} disabled={selectedIndex === 0}
@@ -74,6 +79,7 @@ export function AlbumPages() {
           );
         })}
       </div>
+      {showLayout && <AutomaticLayoutDialog onClose={() => setShowLayout(false)} />}
     </section>
   );
 }

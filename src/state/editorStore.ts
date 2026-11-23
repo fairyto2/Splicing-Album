@@ -39,7 +39,7 @@ export interface EditorState {
   selectSpread(id: string, layerId?: string): void;
   setSpreadView(view: SpreadView): void;
   addSpread(pageCount: PageCount): void;
-  appendSpreads(spreads: AlbumSpread[]): void;
+  appendSpreads(spreads: AlbumSpread[], replaceBlankPage?: boolean): void;
   duplicateSpread(id: string): void;
   removeSpread(id: string): void;
   moveSpread(id: string, targetIndex: number): void;
@@ -299,7 +299,15 @@ export const useEditorStore = create<EditorState>()(
         return insertSpreads(s, index, [createSpread(createDocument(canvas), pageCount)]);
       }),
 
-      appendSpreads: (spreads) => set((s) => insertSpreads(s, s.album.spreads.length, spreads)),
+      appendSpreads: (spreads, replaceBlankPage = false) => set((s) => {
+        if (spreads.length === 0) return s;
+        const [first] = s.album.spreads;
+        if (replaceBlankPage && s.album.spreads.length === 1 && first.pageCount === 1 &&
+            first.document.layers.length === 0) {
+          return insertSpreads({ ...s, album: { ...s.album, spreads: [] } }, 0, spreads);
+        }
+        return insertSpreads(s, s.album.spreads.length, spreads);
+      }),
 
       duplicateSpread: (id) => set((s) => {
         const index = s.album.spreads.findIndex((spread) => spread.id === id);
