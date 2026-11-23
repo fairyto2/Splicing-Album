@@ -31,6 +31,9 @@ export interface CanvasSpec {
   heightMM: number;
   dpi: number;
   bleedMM: number;
+  safeMarginMM?: number;
+  bindingMarginMM?: number;
+  bindingEdge?: 'left' | 'right';
 }
 
 /**

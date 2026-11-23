@@ -8,6 +8,7 @@ import {
   createAlbum, createSpread, layersOutsideView, layoutFromTemplate, spreadViewBounds,
   type Album, type AlbumSpread, type PageCount, type SpreadView,
 } from '@/data/album';
+import { fullBleedPhoto } from '@/data/printGeometry';
 
 export interface EditorState {
   album: Album;
@@ -29,6 +30,7 @@ export interface EditorState {
   moveLayerZ(id: string, dir: 'up' | 'down'): void;
   setLayerOpacity(id: string, opacity: number): void;
   setLayerFit(id: string, fit: Fit): void;
+  fillBleed(id: string): void;
   /** Rotate a layer around its frame centre. Degrees, normalized to (-180, 180]. */
   setLayerRotation(id: string, degrees: number): void;
   setCanvas(patch: Partial<CanvasSpec>): void;
@@ -208,6 +210,16 @@ export const useEditorStore = create<EditorState>()(
         }))),
 
       updateLayerFrame: (id, frame) => get().updateLayer(id, { frame }),
+
+      fillBleed: (id) => {
+        const state = get();
+        const document = selectDocument(state);
+        if (document.frameLocked) return;
+        const layer = document.layers.find((item) => item.id === id);
+        if (layer?.imageSrc && layer.imageW > 0 && layer.imageH > 0) {
+          state.updateLayer(id, fullBleedPhoto(document.canvas, layer));
+        }
+      },
 
       setLayerPlacement: (id, placement) =>
         set((s) => updateDocument(s, (doc) => ({

@@ -272,6 +272,19 @@ button.block {
   background: #121216;
 }
 
+.print-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+
+.print-controls button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
 .zoom-controls {
   position: absolute;
   bottom: 12px;
@@ -427,6 +440,10 @@ button.block {
 .modal h2 {
   margin: 0;
   font-size: 17px;
+}
+
+.print-settings {
+  width: min(360px, calc(100% - 24px));
 }
 
 .modal label {
