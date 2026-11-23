@@ -161,6 +161,38 @@ input.num {
   background: white;
 }
 
+.library-filter,
+.library-entry {
+  display: grid;
+  gap: 4px;
+}
+
+.library-entry {
+  min-width: 0;
+  font-size: 12px;
+}
+
+.library-filter input,
+.library-filter select {
+  width: 100%;
+}
+
+.library-filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-uses summary {
+  cursor: pointer;
+}
+
+.library-uses button {
+  width: 100%;
+  font-size: 11px;
+  text-align: left;
+}
+
 /* ---------- Library (left) ---------- */
 .library {
   width: 220px;
