@@ -84,6 +84,7 @@ export interface Document {
 export interface LibraryImage {
   id: string;
   src: string;
+  name?: string;
   w: number;
   h: number;
   name?: string;

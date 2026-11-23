@@ -80,7 +80,7 @@ function MobileApp({ projectStatus }: { projectStatus: ReactNode }) {
         <>
           <div className="drawer-backdrop" onClick={() => setDrawer(null)} />
           <aside className={`drawer ${drawer === 'library' ? 'left' : 'right'}`}>
-            {drawer === 'library' ? <LibraryPanel /> : <LayerPanel />}
+            {drawer === 'library' ? <LibraryPanel onLocate={() => setDrawer(null)} /> : <LayerPanel />}
           </aside>
         </>
       )}

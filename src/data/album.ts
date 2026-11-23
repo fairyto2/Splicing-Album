@@ -87,6 +87,21 @@ export function albumPages(album: Album): AlbumPage[] {
   return pages;
 }
 
+export function pagesForLayer(pages: AlbumPage[], layer: Layer, includeBleed = false): number[] {
+  const { dpi, bleedMM } = pages[0].spread.document.canvas;
+  const bleed = includeBleed ? bleedMM : 0;
+  const { x, w, h } = layer.frame;
+  const angle = layer.rotation * Math.PI / 180;
+  const center = x + w / 2;
+  const halfWidth = (Math.abs(w * Math.cos(angle)) + Math.abs(h * Math.sin(angle))) / 2;
+  const hits = pages.filter((page) =>
+    center + halfWidth > mmToPx(page.offsetMM - bleed, dpi) &&
+    center - halfWidth < mmToPx(page.offsetMM + page.widthMM + bleed, dpi));
+  if (hits.length) return hits.map(({ number }) => number);
+  const last = pages[pages.length - 1];
+  return [center >= mmToPx(last.offsetMM, dpi) ? last.number : pages[0].number];
+}
+
 export function spreadViewBounds(spread: AlbumSpread, view: SpreadView): Rect {
   const { canvas } = spread.document;
   const width = mmToPx(canvas.widthMM, canvas.dpi);
