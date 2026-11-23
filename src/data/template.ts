@@ -2,6 +2,7 @@ import type { CanvasSpec, Document, Rect, Template } from './types';
 import { TEMPLATE_VERSION } from './types';
 import { canvasDesignSize } from './geometry';
 import { defaultCanvas } from './document';
+import { isTextStyle } from './text';
 
 export function serializeTemplate(template: Template): string {
   return JSON.stringify(template, null, 2);
@@ -15,19 +16,44 @@ export function parseTemplate(json: string): Template {
   if (!data.canvas || !Array.isArray(data.slots)) {
     throw new Error('Invalid template: missing canvas or slots');
   }
+  if (data.textSlots !== undefined) {
+    if (!Array.isArray(data.textSlots)) throw new Error('Invalid template text slots');
+    const frameCount = data.slots.length + data.textSlots.length;
+    const orders = new Set<number>();
+    for (const slot of data.textSlots) {
+      if (!slot?.frame || ![slot.frame.x, slot.frame.y, slot.frame.w, slot.frame.h].every(Number.isFinite)
+        || slot.frame.w <= 0 || slot.frame.h <= 0 || !isTextStyle(slot.style)
+        || !Number.isInteger(slot.order) || slot.order < 0 || slot.order >= frameCount || orders.has(slot.order)
+        || !Number.isFinite(slot.rotation) || !Number.isFinite(slot.opacity) || slot.opacity < 0 || slot.opacity > 1) {
+        throw new Error('Invalid template text slot');
+      }
+      orders.add(slot.order);
+    }
+  }
   return data as Template;
 }
 
 /** Capture the current layout (canvas + each layer's frame) as a reusable template. */
 export function templateFromDocument(doc: Document, name: string): Template {
-  return {
+  const template: Template = {
     version: TEMPLATE_VERSION,
     name,
     canvas: { ...doc.canvas },
-    slots: [...doc.layers]
-      .sort((a, b) => a.zIndex - b.zIndex)
-      .map((layer) => ({ ...layer.frame })),
+    slots: [],
   };
+  const ordered = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
+  ordered.forEach((layer, order) => {
+    if (!layer.text) {
+      template.slots.push({ ...layer.frame });
+      return;
+    }
+    const { role, color, fontSizePt } = layer.text;
+    (template.textSlots ??= []).push({
+      frame: { ...layer.frame }, order, rotation: layer.rotation, opacity: layer.opacity,
+      style: { role, color, fontSizePt },
+    });
+  });
+  return template;
 }
 
 function grid(

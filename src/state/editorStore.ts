@@ -2,7 +2,9 @@ import { create, useStore } from 'zustand';
 import { temporal } from 'zundo';
 import { v4 as uuid } from 'uuid';
 import type { CanvasSpec, Document, Fit, ImagePlacement, Layer, LibraryImage, Rect, Template } from '@/data/types';
+import type { TextContent, TextRole } from '@/data/types';
 import { createDocument, maxZIndex } from '@/data/document';
+import { defaultTextContent, initialTextFrame, isTextContent } from '@/data/text';
 import { clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle } from '@/data/geometry';
 import {
   createAlbum, createSpread, layersOutsideView, layoutFromTemplate, spreadViewBounds,
@@ -20,6 +22,8 @@ export interface EditorState {
 
   // --- document mutators (each creates one undo entry) ---
   addPhoto(src: string, naturalW: number, naturalH: number): void;
+  addText(role: TextRole): void;
+  setLayerText(id: string, patch: Partial<Omit<TextContent, 'role'>>): void;
   /** Fill an empty template-slot layer with an image, cover-fit. */
   fillSlot(id: string, src: string, naturalW: number, naturalH: number): void;
   updateLayer(id: string, patch: Partial<Layer>): void;
@@ -140,7 +144,7 @@ export const useEditorStore = create<EditorState>()(
         const { document } = active;
         const { selectedLayerId, spreadView } = state;
         const outsideView = new Set(layersOutsideView(active, spreadView));
-        const slotsInView = document.layers.filter((layer) => !layer.imageSrc && !outsideView.has(layer));
+        const slotsInView = document.layers.filter((layer) => !layer.text && !layer.imageSrc && !outsideView.has(layer));
 
         // Template mode: only fill existing empty slots.
         if (document.frameLocked) {
@@ -183,23 +187,42 @@ export const useEditorStore = create<EditorState>()(
         }));
       },
 
-      fillSlot: (id, src, naturalW, naturalH) =>
-        set((s) => updateDocument(s, (doc) => ({
-          ...doc,
-          layers: mutateLayer(doc.layers, id, (l) => ({
-            ...l,
-            imageSrc: src,
-            imageW: naturalW,
-            imageH: naturalH,
-            placement: clampPlacement(
-              fitPlacement(naturalW, naturalH, l.frame.w, l.frame.h, 'cover'),
-              naturalW,
-              naturalH,
-              l.frame.w,
-              l.frame.h,
-            ),
-          })),
-        }))),
+      addText: (role) => set((s) => {
+        const spread = selectActiveSpread(s);
+        const bounds = spreadViewBounds(spread, s.spreadView);
+        const outside = new Set(layersOutsideView(spread, s.spreadView));
+        const { document } = spread;
+        const count = document.layers.filter((layer) => layer.text?.role === role && !outside.has(layer)).length;
+        const layer: Layer = {
+          id: uuid(), name: role === 'title' ? 'Title' : 'Caption',
+          text: defaultTextContent(role),
+          imageSrc: '', imageW: 0, imageH: 0, fit: 'cover',
+          frame: initialTextFrame(bounds, role, count, document.canvas.dpi),
+          placement: { x: 0, y: 0, scale: 1 },
+          rotation: 0, opacity: 1, zIndex: maxZIndex(document.layers) + 1,
+        };
+        return {
+          ...updateDocument(s, (doc) => ({ ...doc, layers: [...doc.layers, layer] })),
+          selectedLayerId: layer.id,
+        };
+      }),
+
+      setLayerText: (id, patch) => {
+        const layer = selectDocument(get()).layers.find((item) => item.id === id);
+        if (!layer?.text) return;
+        const text = { ...layer.text, ...patch };
+        if (isTextContent(text)) get().updateLayer(id, { text });
+      },
+
+      fillSlot: (id, src, naturalW, naturalH) => {
+        const layer = selectDocument(get()).layers.find((item) => item.id === id);
+        if (!layer || layer.text) return;
+        const { w, h } = layer.frame;
+        get().updateLayer(id, {
+          imageSrc: src, imageW: naturalW, imageH: naturalH,
+          placement: clampPlacement(fitPlacement(naturalW, naturalH, w, h, 'cover'), naturalW, naturalH, w, h),
+        });
+      },
 
       updateLayer: (id, patch) =>
         set((s) => updateDocument(s, (doc) => ({

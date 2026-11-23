@@ -1,5 +1,6 @@
 import type { CanvasSpec, Document, Layer } from './types';
 import { DOCUMENT_VERSION } from './types';
+import { isTextContent } from './text';
 
 /** Default physical canvas: A4 landscape @ 300 DPI with a 3 mm bleed. */
 export const DEFAULT_CANVAS: CanvasSpec = {
@@ -32,6 +33,11 @@ export function readDocument(value: unknown): Document {
   }
   if (!('canvas' in value) || !value.canvas || !('layers' in value) || !Array.isArray(value.layers)) {
     throw new Error('Invalid document: missing canvas or layers');
+  }
+  for (const layer of value.layers) {
+    if (!layer || (layer.text !== undefined && (!isTextContent(layer.text) || layer.imageSrc !== ''))) {
+      throw new Error('Invalid text layer');
+    }
   }
   return { ...value, frameLocked: 'frameLocked' in value && value.frameLocked === true } as Document;
 }

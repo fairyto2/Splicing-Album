@@ -97,7 +97,8 @@ button.primary:hover:not(:disabled) {
 }
 
 input,
-select {
+select,
+textarea {
   background: #1c1c24;
   color: var(--text);
   border: 1px solid var(--border);
@@ -302,6 +303,31 @@ button.block {
   gap: 4px;
 }
 
+.add-text-buttons,
+.text-style-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.add-text-buttons {
+  margin-bottom: 10px;
+}
+
+.text-style-controls input[type='number'] {
+  width: 86px;
+}
+
+.text-style-controls input[type='color'] {
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+}
+
+.layer-props textarea {
+  font: inherit;
+  resize: vertical;
+}
+
 .layer-item {
   display: flex;
   align-items: center;
@@ -322,9 +348,17 @@ button.block {
   border-color: var(--accent);
 }
 
+.layer-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .layer-actions {
   display: flex;
   gap: 3px;
+  flex-shrink: 0;
 }
 
 .layer-actions button {

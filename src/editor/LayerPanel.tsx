@@ -1,5 +1,6 @@
 import { selectDocument, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
+import type { Layer } from '@/data/types';
 
 export function LayerPanel() {
   const doc = useEditorStore(selectDocument);
@@ -10,14 +11,24 @@ export function LayerPanel() {
   const setLayerOpacity = useEditorStore((s) => s.setLayerOpacity);
   const setLayerFit = useEditorStore((s) => s.setLayerFit);
   const setLayerRotation = useEditorStore((s) => s.setLayerRotation);
+  const addText = useEditorStore((s) => s.addText);
+  const setLayerText = useEditorStore((s) => s.setLayerText);
   const { t } = useT();
 
   const layersTopFirst = [...doc.layers].sort((a, b) => b.zIndex - a.zIndex);
   const selected = doc.layers.find((l) => l.id === selectedLayerId);
+  const layerLabel = (layer: Layer) => layer.text
+    ? layer.text.value.trim() || t(`layers.textRole.${layer.text.role}`)
+    : layer.name || t('layers.unnamed');
 
   return (
     <aside className="layers">
       <h2>{t('layers.title')}</h2>
+
+      <div className="add-text-buttons">
+        <button onClick={() => addText('title')}>{t('layers.addTitle')}</button>
+        <button onClick={() => addText('caption')}>{t('layers.addCaption')}</button>
+      </div>
 
       {layersTopFirst.length === 0 && <p className="muted">{t('layers.empty')}</p>}
 
@@ -28,7 +39,7 @@ export function LayerPanel() {
             className={layer.id === selectedLayerId ? 'layer-item selected' : 'layer-item'}
             onClick={() => selectLayer(layer.id)}
           >
-            <span className="layer-name">{layer.name || 'Untitled'}</span>
+            <span className="layer-name" title={layerLabel(layer)}>{layerLabel(layer)}</span>
             <span className="layer-actions">
               <button
                 title={t('layers.bringForward')}
@@ -64,7 +75,28 @@ export function LayerPanel() {
 
       {selected && (
         <div className="layer-props">
-          <h3>{selected.name}</h3>
+          <h3>{selected.text ? t(`layers.textRole.${selected.text.role}`) : selected.name}</h3>
+          {selected.text && (
+            <>
+              <label>
+                {t('layers.textValue')}
+                <textarea rows={4} value={selected.text.value}
+                  onChange={(e) => setLayerText(selected.id, { value: e.target.value })} />
+              </label>
+              <div className="text-style-controls">
+                <label>
+                  {t('layers.fontSizePt')}
+                  <input type="number" min={0.1} step="any" value={selected.text.fontSizePt}
+                    onChange={(e) => setLayerText(selected.id, { fontSizePt: e.target.valueAsNumber })} />
+                </label>
+                <label>
+                  {t('layers.textColor')}
+                  <input type="color" value={selected.text.color}
+                    onChange={(e) => setLayerText(selected.id, { color: e.target.value })} />
+                </label>
+              </div>
+            </>
+          )}
           <label>
             {t('layers.opacity')}
             <input
@@ -77,7 +109,7 @@ export function LayerPanel() {
             />
             <span>{Math.round(selected.opacity * 100)}%</span>
           </label>
-          <label>
+          {!selected.text && <label>
             {t('layers.fit')}
             <select
               value={selected.fit}
@@ -86,7 +118,7 @@ export function LayerPanel() {
               <option value="cover">{t('layers.fitCover')}</option>
               <option value="contain">{t('layers.fitContain')}</option>
             </select>
-          </label>
+          </label>}
           <label>
             {t('layers.rotation')}
             <input
@@ -110,7 +142,7 @@ export function LayerPanel() {
               ⟳ 90°
             </button>
           </div>
-          {selected.imageSrc === '' && <p className="hint">{t('layers.emptySlotHint')}</p>}
+          {!selected.text && selected.imageSrc === '' && <p className="hint">{t('layers.emptySlotHint')}</p>}
         </div>
       )}
     </aside>

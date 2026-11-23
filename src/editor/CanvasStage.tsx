@@ -8,6 +8,7 @@ import type { Layer as LayerT } from '@/data/types';
 import { spreadViewBounds } from '@/data/album';
 import { mmToPx, zoomPlacement } from '@/data/geometry';
 import { PhotoLayer } from './PhotoLayer';
+import { TextLayer } from './TextLayer';
 
 /** Transform a canvas-space point into a layer's unrotated frame-local space. */
 function toFrameLocal(x: number, y: number, layer: LayerT): { x: number; y: number } {
@@ -139,7 +140,7 @@ export function CanvasStage() {
     if (singleSide && (dx < clipX || dx > clipX + clipWidth)) return;
     const slot = [...doc.layers]
       .sort((a, b) => b.zIndex - a.zIndex)
-      .find((l) => pointInLayerFrame(dx, dy, l));
+      .find((l) => !l.text && pointInLayerFrame(dx, dy, l));
     if (!slot) return;
     fillSlot(slot.id, item.src, item.w, item.h);
     selectLayer(slot.id);
@@ -218,16 +219,14 @@ export function CanvasStage() {
                 />
               )}
 
-              {sorted.map((layer) => (
-                <PhotoLayer
-                  key={layer.id}
-                  layer={layer}
-                  selected={layer.id === selectedLayerId}
-                  zoom={zoom}
-                  frameLocked={doc.frameLocked}
-                  registerNode={registerNode}
-                />
-              ))}
+              {sorted.map((layer) => {
+                const props = {
+                  layer, selected: layer.id === selectedLayerId, zoom, frameLocked: doc.frameLocked, registerNode,
+                };
+                return layer.text ? (
+                  <TextLayer key={layer.id} {...props} text={layer.text} dpi={doc.canvas.dpi} />
+                ) : <PhotoLayer key={layer.id} {...props} />;
+              })}
 
               {spread.pageCount === 2 && !singleSide && (
                 <Line points={[dw / 2, 0, dw / 2, dh]} stroke="#4f80d4" strokeWidth={1 / zoom}
