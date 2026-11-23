@@ -45,15 +45,25 @@ export interface ImagePlacement {
   scale: number;
 }
 
+export type TextRole = 'title' | 'caption';
+
+export interface TextStyle {
+  role: TextRole;
+  fontSizePt: number;
+  color: string;
+}
+
+export interface TextContent extends TextStyle {
+  value: string;
+}
+
 /**
- * One photo on the canvas. The `frame` is the visible crop window (the mask);
- * the image is positioned by `placement` and clipped to the frame. The visible
- * pixels of a layer are exactly `image ∩ frame`.
+ * One photo or text box on the canvas. Content is always clipped to the frame.
  */
 export interface Layer {
   id: string;
   name: string;
-  /** Object URL / data URL. Empty string == an unfilled template slot (placeholder). */
+  /** Object URL / data URL. A text layer or an empty photo frame has no image. */
   imageSrc: string;
   /** Natural image dimensions in pixels (0 for an empty placeholder). */
   imageW: number;
@@ -66,6 +76,7 @@ export interface Layer {
   opacity: number;
   zIndex: number;
   fit: Fit;
+  text?: TextContent;
 }
 
 export interface Document {
@@ -90,13 +101,20 @@ export interface LibraryImage {
   name?: string;
 }
 
-/**
- * A layout template: a physical canvas plus a set of preset frame positions
- * ("slots"). Pure geometry — no images. Imported/exported as JSON.
- */
+export interface TemplateTextSlot {
+  frame: Rect;
+  /** Zero-based position in the combined stack of photo and text frames. */
+  order: number;
+  rotation: number;
+  opacity: number;
+  style: TextStyle;
+}
+
+/** A layout template stores reusable frames and typography as JSON. */
 export interface Template {
   version: typeof TEMPLATE_VERSION;
   name: string;
   canvas: CanvasSpec;
   slots: Rect[];
+  textSlots?: TemplateTextSlot[];
 }

@@ -24,14 +24,14 @@ export function SaveTemplateDialog({ open, onClose }: Props) {
   if (!open) return null;
 
   const template = templateFromSpreadView(spread, view, name.trim() || t('saveTpl.placeholder'));
+  const slotCount = template.slots.length + (template.textSlots?.length ?? 0);
   const save = () => {
-    if (template.slots.length === 0) return;
+    if (slotCount === 0) return;
     addUserTemplate(template);
     onClose();
   };
 
   const { w, h } = canvasDesignSize(template.canvas);
-  const slotCount = template.slots.length;
 
   return (
     <div className="modal-overlay" onClick={onClose}>

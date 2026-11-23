@@ -1,5 +1,6 @@
 import type { Document, Layer } from '@/data/types';
 import { canvasExportSize } from '@/data/geometry';
+import { drawText } from '@/lib/drawText';
 
 export type LayerImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
@@ -33,7 +34,7 @@ export function renderDocumentToCanvas(
   const designToOut = exportDpi / doc.canvas.dpi;
   const layers = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
   for (const layer of layers) {
-    drawLayer(ctx, layer, images[layer.id], designToOut, bleedOutPx);
+    drawLayer(ctx, layer, images[layer.id], doc.canvas.dpi, designToOut, bleedOutPx);
   }
   return canvas;
 }
@@ -42,6 +43,7 @@ function drawLayer(
   ctx: CanvasRenderingContext2D,
   layer: Layer,
   img: LayerImage | undefined,
+  designDpi: number,
   designToOut: number,
   offset: number,
 ): void {
@@ -64,7 +66,10 @@ function drawLayer(
   ctx.rect(0, 0, fw, fh);
   ctx.clip();
 
-  if (img && layer.imageW > 0) {
+  if (layer.text) {
+    ctx.scale(designToOut, designToOut);
+    drawText(ctx, layer.text, layer.frame, designDpi);
+  } else if (img && layer.imageW > 0) {
     const dw = layer.imageW * layer.placement.scale * designToOut;
     const dh = layer.imageH * layer.placement.scale * designToOut;
     const dx = layer.placement.x * designToOut;

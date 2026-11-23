@@ -59,7 +59,7 @@ function MobileApp({ projectStatus }: { projectStatus: ReactNode }) {
 
   const openLibrary = (layerId: string | null = useEditorStore.getState().selectedLayerId) => {
     const spread = selectActiveSpread(useEditorStore.getState());
-    const target = layerId && spread.document.frameLocked && spread.document.layers.some(({ id }) => id === layerId)
+    const target = layerId && spread.document.frameLocked && spread.document.layers.some((layer) => layer.id === layerId && !layer.text)
       ? { spreadId: spread.id, layerId }
       : undefined;
     setDrawer({ panel: 'library', target });
@@ -71,7 +71,7 @@ function MobileApp({ projectStatus }: { projectStatus: ReactNode }) {
     const state = useEditorStore.getState();
     const spread = selectActiveSpread(state);
     const layer = spread.document.layers.find(({ id }) => id === layerId);
-    if (layer && spread.id === spreadId && spread.document.frameLocked) {
+    if (layer && !layer.text && spread.id === spreadId && spread.document.frameLocked) {
       if (layer.imageSrc !== image.src) state.fillSlot(layer.id, image.src, image.w, image.h);
       state.selectLayer(layer.id);
     }

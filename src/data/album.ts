@@ -135,23 +135,37 @@ export function layoutFromTemplate(spread: AlbumSpread, view: SpreadView, templa
   const scale = spread.pageCount === 1 ? 1 : Math.min(bounds.w / templateSize.w, bounds.h / templateSize.h);
   const x = spread.pageCount === 1 ? 0 : bounds.x + (bounds.w - templateSize.w * scale) / 2;
   const y = spread.pageCount === 1 ? 0 : (bounds.h - templateSize.h * scale) / 2;
+  const placeFrame = (frame: Rect): Rect => ({
+    x: x + frame.x * scale, y: y + frame.y * scale, w: frame.w * scale, h: frame.h * scale,
+  });
   const slots = template.slots.map((frame, index): Layer => ({
     id: uuid(),
     name: `Slot ${index + 1}`,
     imageSrc: '',
     imageW: 0,
     imageH: 0,
-    frame: { x: x + frame.x * scale, y: y + frame.y * scale, w: frame.w * scale, h: frame.h * scale },
+    frame: placeFrame(frame),
     rotation: 0,
     placement: { x: 0, y: 0, scale: 1 },
     opacity: 1,
-    zIndex: maximumZ + index + 1,
+    zIndex: 0,
     fit: 'cover',
   }));
+  const textSlots = [...(template.textSlots ?? [])].sort((a, b) => a.order - b.order);
+  const fontScale = spread.pageCount === 1 ? 1 : scale * template.canvas.dpi / doc.canvas.dpi;
+  for (const { frame, order, rotation, opacity, style } of textSlots) {
+    slots.splice(order, 0, {
+      id: uuid(), name: style.role === 'title' ? 'Title' : 'Caption',
+      imageSrc: '', imageW: 0, imageH: 0, fit: 'cover',
+      placement: { x: 0, y: 0, scale: 1 },
+      frame: placeFrame(frame), rotation, opacity, zIndex: 0,
+      text: { ...style, fontSizePt: style.fontSizePt * fontScale, value: '' },
+    });
+  }
   return {
     ...doc,
     canvas: spread.pageCount === 1 ? { ...template.canvas } : doc.canvas,
-    layers: [...retained, ...slots],
+    layers: [...retained, ...slots.map((layer, index) => ({ ...layer, zIndex: maximumZ + index + 1 }))],
     frameLocked: true,
   };
 }

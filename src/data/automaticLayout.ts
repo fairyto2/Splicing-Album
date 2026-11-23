@@ -56,8 +56,10 @@ export function planAlbumLayout(
     const pagePhotos = photos.slice(index, index + count);
     const spread = createSpread(createDocument(template.canvas));
     const document = layoutFromTemplate(spread, 'spread', template);
-    document.layers = document.layers.map((layer, i) => {
-      const photo = pagePhotos[i];
+    let photoIndex = 0;
+    document.layers = document.layers.map((layer) => {
+      if (layer.text) return layer;
+      const photo = pagePhotos[photoIndex++];
       if (!photo) return layer;
       return {
         ...layer,

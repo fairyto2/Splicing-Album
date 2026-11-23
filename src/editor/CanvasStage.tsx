@@ -9,6 +9,7 @@ import { spreadViewBounds } from '@/data/album';
 import { mmToPx, toFrameLocal, zoomPlacement, type Point } from '@/data/geometry';
 import { PhotoLayer } from './PhotoLayer';
 import { usePhotoReframe } from './usePhotoReframe';
+import { TextLayer } from './TextLayer';
 
 interface Props {
   onChoosePhoto?(layerId: string): void;
@@ -82,19 +83,19 @@ export function CanvasStage({ onChoosePhoto }: Props) {
   }, [offsetX, offsetY, vp.h, vp.w, zoom]);
 
   const sorted = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
-  const layerAt = (point: Point, filledOnly = false): LayerT | undefined => {
+  const layerAt = (point: Point, matches: (layer: LayerT) => boolean = () => true): LayerT | undefined => {
     if (singleSide && (
       point.x < clipX || point.x > clipX + clipWidth || point.y < -bleedPx || point.y > dh + bleedPx
     )) return;
     for (let index = sorted.length - 1; index >= 0; index--) {
       const layer = sorted[index];
-      if ((!filledOnly || layer.imageW > 0) && pointInLayerFrame(point, layer)) return layer;
+      if (matches(layer) && pointInLayerFrame(point, layer)) return layer;
     }
   };
   const { preview, handlers } = usePhotoReframe({
     enabled: doc.frameLocked, spreadId: spread.id, zoom, stageRef, toCanvasPoint, layerAt,
   });
-  const selected = doc.frameLocked ? doc.layers.find((layer) => layer.id === selectedLayerId) : undefined;
+  const selected = doc.frameLocked ? doc.layers.find((layer) => layer.id === selectedLayerId && !layer.text) : undefined;
 
   // Attach the Transformer only in free mode (frames unlocked).
   useEffect(() => {
@@ -117,7 +118,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
     const pointer = stage.getPointerPosition();
     if (!pointer) return;
     const point = { x: (pointer.x - offsetX) / zoom, y: (pointer.y - offsetY) / zoom };
-    const top = layerAt(point, true);
+    const top = layerAt(point, (layer) => !layer.text && layer.imageW > 0);
     if (!top) return;
     e.evt.preventDefault();
     const factor = e.evt.deltaY < 0 ? 1.1 : 1 / 1.1;
@@ -144,7 +145,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
     const item = library.find((i) => i.id === id);
     if (!item) return;
     const point = toCanvasPoint(e.clientX, e.clientY);
-    const slot = point && layerAt(point);
+    const slot = point && layerAt(point, (layer) => !layer.text);
     if (!slot) return;
     fillSlot(slot.id, item.src, item.w, item.h);
     selectLayer(slot.id);
@@ -229,17 +230,15 @@ export function CanvasStage({ onChoosePhoto }: Props) {
                 />
               )}
 
-              {sorted.map((layer) => (
-                <PhotoLayer
-                  key={layer.id}
-                  layer={layer}
-                  selected={layer.id === selectedLayerId}
-                  zoom={zoom}
-                  frameLocked={doc.frameLocked}
-                  previewPlacement={doc.frameLocked && preview?.layerId === layer.id ? preview.placement : undefined}
-                  registerNode={registerNode}
-                />
-              ))}
+              {sorted.map((layer) => {
+                const props = {
+                  layer, selected: layer.id === selectedLayerId, zoom, frameLocked: doc.frameLocked, registerNode,
+                };
+                return layer.text ? (
+                  <TextLayer key={layer.id} {...props} text={layer.text} dpi={doc.canvas.dpi} />
+                ) : <PhotoLayer key={layer.id} {...props}
+                  previewPlacement={doc.frameLocked && preview?.layerId === layer.id ? preview.placement : undefined} />;
+              })}
 
               {spread.pageCount === 2 && !singleSide && (
                 <Line points={[dw / 2, 0, dw / 2, dh]} stroke="#4f80d4" strokeWidth={1 / zoom}
