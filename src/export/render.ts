@@ -6,6 +6,10 @@ export type LayerImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 /** Map of layerId → decoded image. Layers with no image (empty slots) are absent. */
 export type LoadedImages = Record<string, LayerImage>;
 
+interface RenderOptions {
+  preview?: boolean;
+}
+
 /**
  * Render the full document — with bleed — to an offscreen canvas at the export
  * DPI. Pure Canvas2D, independent of Konva/the live DOM stage, so it is
@@ -17,6 +21,7 @@ export function renderDocumentToCanvas(
   doc: Document,
   images: LoadedImages,
   exportDpi: number,
+  options: RenderOptions = {},
 ): HTMLCanvasElement {
   const { w: outW, h: outH } = canvasExportSize(doc.canvas, exportDpi);
   const canvas = document.createElement('canvas');
@@ -33,7 +38,7 @@ export function renderDocumentToCanvas(
   const designToOut = exportDpi / doc.canvas.dpi;
   const layers = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
   for (const layer of layers) {
-    drawLayer(ctx, layer, images[layer.id], designToOut, bleedOutPx);
+    drawLayer(ctx, layer, images[layer.id], designToOut, bleedOutPx, options.preview === true);
   }
   return canvas;
 }
@@ -44,7 +49,12 @@ function drawLayer(
   img: LayerImage | undefined,
   designToOut: number,
   offset: number,
+  preview: boolean,
 ): void {
+  if (!img && !preview) {
+    if (layer.imageSrc) throw new Error(`Missing or unreadable image in ${layer.name}`);
+    return;
+  }
   ctx.save();
   ctx.globalAlpha = layer.opacity;
 
@@ -69,11 +79,7 @@ function drawLayer(
     const dh = layer.imageH * layer.placement.scale * designToOut;
     const dx = layer.placement.x * designToOut;
     const dy = layer.placement.y * designToOut;
-    try {
-      ctx.drawImage(img, dx, dy, dw, dh);
-    } catch {
-      // drawImage can throw on tainted/cross-origin bitmaps; skip gracefully.
-    }
+    ctx.drawImage(img, dx, dy, dw, dh);
   } else {
     // Empty template slot → light grey placeholder.
     ctx.fillStyle = '#d9d9d9';

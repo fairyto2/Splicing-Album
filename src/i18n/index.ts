@@ -103,6 +103,15 @@ const en: Dict = {
   'export.exporting': 'Exporting…',
   'export.failed': 'Export failed: {msg}',
 
+  'preflight.title': 'Print checks',
+  'preflight.minimumPpi': 'Minimum photo resolution (PPI)',
+  'preflight.location': 'Page {pages} · {name}',
+  'preflight.missing': 'The original photo is missing or unreadable. Relink it before exporting.',
+  'preflight.empty': 'This photo frame is empty.',
+  'preflight.resolution': 'Effective resolution is {ppi} PPI.',
+  'preflight.allowEmpty': 'Leave the listed empty frames blank',
+  'preflight.continue': 'Export with warnings',
+
   'saveTpl.title': 'Save Template',
   'saveTpl.name': 'Name',
   'saveTpl.placeholder': 'My Template',
@@ -192,6 +201,15 @@ const zh: Dict = {
   'export.cmykNote': 'CMYK 分色采用矩阵/UCR（离线）。基于 ICC 的 lcms-wasm 为后续升级方案。',
   'export.exporting': '导出中…',
   'export.failed': '导出失败：{msg}',
+
+  'preflight.title': '印前检查',
+  'preflight.minimumPpi': '照片最低有效分辨率（PPI）',
+  'preflight.location': '第 {pages} 页 · {name}',
+  'preflight.missing': '原图缺失或无法读取，请重新关联原图后导出。',
+  'preflight.empty': '此相框尚未放入照片。',
+  'preflight.resolution': '有效分辨率为 {ppi} PPI。',
+  'preflight.allowEmpty': '将列出的空相框留白',
+  'preflight.continue': '确认提示并导出',
 
   'saveTpl.title': '保存模板',
   'saveTpl.name': '名称',

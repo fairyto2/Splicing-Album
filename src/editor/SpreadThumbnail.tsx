@@ -23,7 +23,9 @@ export function SpreadThumbnail({ doc }: { doc: Document }) {
         if (image.status === 'fulfilled') images[photos[index].id] = image.value;
       }
       const dpi = (25.4 * 160) / Math.max(widthMM, heightMM);
-      const thumbnail = renderDocumentToCanvas({ ...doc, canvas: { ...doc.canvas, bleedMM: 0 } }, images, dpi);
+      const thumbnail = renderDocumentToCanvas(
+        { ...doc, canvas: { ...doc.canvas, bleedMM: 0 } }, images, dpi, { preview: true },
+      );
       target.width = thumbnail.width;
       target.height = thumbnail.height;
       target.getContext('2d')?.drawImage(thumbnail, 0, 0);

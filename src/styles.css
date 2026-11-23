@@ -161,6 +161,30 @@ input.num {
   background: white;
 }
 
+.print-preflight ul {
+  max-height: min(27vh, 190px);
+  overflow-y: auto;
+  padding: 0;
+  margin: 0 0 8px;
+  list-style: none;
+}
+
+.print-preflight li {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.print-preflight h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.print-preflight .preflight-confirm {
+  display: flex;
+}
+
 /* ---------- Library (left) ---------- */
 .library {
   width: 220px;
