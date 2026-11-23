@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent } from 'react';
 import { Group, Layer as KLayer, Line, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
@@ -6,30 +6,21 @@ import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import type { Layer as LayerT } from '@/data/types';
 import { spreadViewBounds } from '@/data/album';
-import { mmToPx, zoomPlacement } from '@/data/geometry';
+import { mmToPx, toFrameLocal, zoomPlacement, type Point } from '@/data/geometry';
 import { PhotoLayer } from './PhotoLayer';
+import { usePhotoReframe } from './usePhotoReframe';
 
-/** Transform a canvas-space point into a layer's unrotated frame-local space. */
-function toFrameLocal(x: number, y: number, layer: LayerT): { x: number; y: number } {
-  const f = layer.frame;
-  const cx = f.x + f.w / 2;
-  const cy = f.y + f.h / 2;
-  const a = (-layer.rotation * Math.PI) / 180;
-  const cos = Math.cos(a);
-  const sin = Math.sin(a);
-  const dx = x - cx;
-  const dy = y - cy;
-  return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+interface Props {
+  onChoosePhoto?(layerId: string): void;
 }
 
 /** Hit-test a canvas-space point against a layer's (possibly rotated) frame. */
-function pointInLayerFrame(x: number, y: number, layer: LayerT): boolean {
-  const f = layer.frame;
-  const p = toFrameLocal(x, y, layer);
-  return p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h;
+function pointInLayerFrame(point: Point, layer: LayerT): boolean {
+  const { x, y } = toFrameLocal(point, layer);
+  return x >= 0 && x <= layer.frame.w && y >= 0 && y <= layer.frame.h;
 }
 
-export function CanvasStage() {
+export function CanvasStage({ onChoosePhoto }: Props) {
   const spread = useEditorStore(selectActiveSpread);
   const view = useEditorStore((s) => s.spreadView);
   const doc = spread.document;
@@ -47,10 +38,10 @@ export function CanvasStage() {
 
   const trRef = useRef<Konva.Transformer>(null);
   const nodesRef = useRef<Map<string, Konva.Rect>>(new Map());
-  const registerNode = (id: string, node: Konva.Rect | null) => {
+  const registerNode = useCallback((id: string, node: Konva.Rect | null) => {
     if (node) nodesRef.current.set(id, node);
     else nodesRef.current.delete(id);
-  };
+  }, []);
 
   const { w: dw, h: dh } = spreadViewBounds(spread, 'spread');
   const bounds = spreadViewBounds(spread, view);
@@ -79,6 +70,31 @@ export function CanvasStage() {
 
   const offsetX = (vp.w - viewWidth * zoom) / 2 - viewX * zoom;
   const offsetY = (vp.h - dh * zoom) / 2;
+  const toCanvasPoint = useCallback((clientX: number, clientY: number): Point | null => {
+    const stage = stageRef.current;
+    if (!stage) return null;
+    const rect = stage.content.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: ((clientX - rect.left) * vp.w / rect.width - offsetX) / zoom,
+      y: ((clientY - rect.top) * vp.h / rect.height - offsetY) / zoom,
+    };
+  }, [offsetX, offsetY, vp.h, vp.w, zoom]);
+
+  const sorted = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
+  const layerAt = (point: Point, filledOnly = false): LayerT | undefined => {
+    if (singleSide && (
+      point.x < clipX || point.x > clipX + clipWidth || point.y < -bleedPx || point.y > dh + bleedPx
+    )) return;
+    for (let index = sorted.length - 1; index >= 0; index--) {
+      const layer = sorted[index];
+      if ((!filledOnly || layer.imageW > 0) && pointInLayerFrame(point, layer)) return layer;
+    }
+  };
+  const { preview, handlers } = usePhotoReframe({
+    enabled: doc.frameLocked, spreadId: spread.id, zoom, stageRef, toCanvasPoint, layerAt,
+  });
+  const selected = doc.frameLocked ? doc.layers.find((layer) => layer.id === selectedLayerId) : undefined;
 
   // Attach the Transformer only in free mode (frames unlocked).
   useEffect(() => {
@@ -98,28 +114,24 @@ export function CanvasStage() {
     if (!doc.frameLocked) return;
     const stage = stageRef.current;
     if (!stage) return;
-    e.evt.preventDefault();
     const pointer = stage.getPointerPosition();
     if (!pointer) return;
-    const dx = (pointer.x - offsetX) / zoom;
-    const dy = (pointer.y - offsetY) / zoom;
-    if (singleSide && (dx < clipX || dx > clipX + clipWidth)) return;
-    const top = [...doc.layers]
-      .sort((a, b) => b.zIndex - a.zIndex)
-      .find((l) => l.imageW > 0 && pointInLayerFrame(dx, dy, l));
+    const point = { x: (pointer.x - offsetX) / zoom, y: (pointer.y - offsetY) / zoom };
+    const top = layerAt(point, true);
     if (!top) return;
+    e.evt.preventDefault();
     const factor = e.evt.deltaY < 0 ? 1.1 : 1 / 1.1;
     // Anchor in the layer's unrotated frame-local space so the zoom stays under
     // the cursor even when the layer is rotated.
-    const local = toFrameLocal(dx, dy, top);
+    const local = toFrameLocal(point, top);
     const np = zoomPlacement(
       top.placement,
       top.imageW,
       top.imageH,
       top.frame,
       factor,
-      local.x - top.frame.x,
-      local.y - top.frame.y,
+      local.x,
+      local.y,
     );
     setLayerPlacement(top.id, np);
   };
@@ -131,23 +143,15 @@ export function CanvasStage() {
     if (!id) return;
     const item = library.find((i) => i.id === id);
     if (!item) return;
-    const stage = stageRef.current;
-    if (!stage) return;
-    const rect = stage.container().getBoundingClientRect();
-    const dx = (e.clientX - rect.left - offsetX) / zoom;
-    const dy = (e.clientY - rect.top - offsetY) / zoom;
-    if (singleSide && (dx < clipX || dx > clipX + clipWidth)) return;
-    const slot = [...doc.layers]
-      .sort((a, b) => b.zIndex - a.zIndex)
-      .find((l) => pointInLayerFrame(dx, dy, l));
+    const point = toCanvasPoint(e.clientX, e.clientY);
+    const slot = point && layerAt(point);
     if (!slot) return;
     fillSlot(slot.id, item.src, item.w, item.h);
     selectLayer(slot.id);
   };
 
-  const sorted = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
-
   const handleStageMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (doc.frameLocked) return;
     const target = e.target;
     const name = target.attrs?.name;
     if (target === target.getStage() || name === 'background' || name === 'guide') {
@@ -159,12 +163,19 @@ export function CanvasStage() {
     <div
       className="stage-wrap"
       ref={containerRef}
+      data-crop-locked={doc.frameLocked ? '' : undefined}
+      {...handlers}
       onDragOver={(e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }}
       onDrop={handleDrop}
     >
+      {onChoosePhoto && selected && (
+        <button type="button" className="choose-frame-photo" onClick={() => onChoosePhoto(selected.id)}>
+          {t(selected.imageSrc ? 'canvas.replacePhoto' : 'canvas.choosePhoto')}
+        </button>
+      )}
       <div className="zoom-controls">
         <button onClick={() => setZoom((z) => Math.max(0.05, z * 0.8))} aria-label={t('canvas.zoomOut')}>
           −
@@ -225,6 +236,7 @@ export function CanvasStage() {
                   selected={layer.id === selectedLayerId}
                   zoom={zoom}
                   frameLocked={doc.frameLocked}
+                  previewPlacement={doc.frameLocked && preview?.layerId === layer.id ? preview.placement : undefined}
                   registerNode={registerNode}
                 />
               ))}

@@ -2,14 +2,19 @@ import { useRef } from 'react';
 import { v4 as uuid } from 'uuid';
 import { useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
+import type { LibraryImage } from '@/data/types';
 import { fileToImageInfo } from './imageUtils';
+
+interface Props {
+  onChoosePhoto?(image: LibraryImage): void;
+}
 
 /**
  * 待选图库 — a working palette of images. Import images here first, then drag
  * any thumbnail onto a canvas frame (template slot) to fill it. The library is
  * session-local and lives outside the document.
  */
-export function LibraryPanel() {
+export function LibraryPanel({ onChoosePhoto }: Props) {
   const library = useEditorStore((s) => s.library);
   const addToLibrary = useEditorStore((s) => s.addToLibrary);
   const removeFromLibrary = useEditorStore((s) => s.removeFromLibrary);
@@ -31,7 +36,7 @@ export function LibraryPanel() {
   return (
     <aside className="library">
       <div className="library-head">
-        <h2>{t('library.title')}</h2>
+        <h2>{t(onChoosePhoto ? 'canvas.choosePhoto' : 'library.title')}</h2>
         <button onClick={() => clearLibrary()} disabled={!library.length} title={t('library.clearTitle')}>
           {t('common.clear')}
         </button>
@@ -53,22 +58,28 @@ export function LibraryPanel() {
       />
 
       {library.length === 0 ? (
-        <p className="muted">{t('library.empty')}</p>
+        <p className="muted">{t(onChoosePhoto ? 'library.emptyPicker' : 'library.empty')}</p>
       ) : (
         <div className="library-grid">
-          {library.map((item) => (
+          {library.map((item, index) => (
             <div
               key={item.id}
               className="library-item"
-              draggable
+              draggable={!onChoosePhoto}
               onDragStart={(e) => {
                 e.dataTransfer.setData('application/x-library-id', item.id);
                 e.dataTransfer.setData('text/plain', item.id);
                 e.dataTransfer.effectAllowed = 'copy';
               }}
-              title={t('library.dragHint', { w: item.w, h: item.h })}
+              title={onChoosePhoto ? undefined : t('library.dragHint', { w: item.w, h: item.h })}
             >
-              <img src={item.src} alt="" draggable={false} />
+              {onChoosePhoto ? (
+                <button type="button" className="library-thumbnail"
+                  aria-label={t('library.pickPhoto', { number: index + 1, w: item.w, h: item.h })}
+                  onClick={() => onChoosePhoto(item)}>
+                  <img src={item.src} alt="" draggable={false} />
+                </button>
+              ) : <img src={item.src} alt="" draggable={false} />}
               <button
                 className="remove"
                 title={t('library.remove')}

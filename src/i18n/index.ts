@@ -73,10 +73,14 @@ const en: Dict = {
   'library.empty': 'Import images here, then drag a thumbnail onto a template slot.',
   'library.remove': 'Remove from library',
   'library.dragHint': '{w}×{h} — drag to a slot',
+  'library.emptyPicker': 'Import photos to choose one for this frame.',
+  'library.pickPhoto': 'Choose photo {number} ({w} × {h})',
 
   'canvas.zoomOut': 'Zoom out',
   'canvas.zoomIn': 'Zoom in',
   'canvas.framesLocked': 'Frames locked',
+  'canvas.choosePhoto': 'Choose photo',
+  'canvas.replacePhoto': 'Replace photo',
 
   'pages.title': 'Album pages',
   'pages.addPage': '+ Page',
@@ -164,10 +168,14 @@ const zh: Dict = {
   'library.empty': '在此导入图片，再将缩略图拖到模板框位中。',
   'library.remove': '从图库移除',
   'library.dragHint': '{w}×{h} — 拖到框位',
+  'library.emptyPicker': '导入照片后，可以选择一张放入当前相框。',
+  'library.pickPhoto': '选择第 {number} 张照片（{w} × {h}）',
 
   'canvas.zoomOut': '缩小',
   'canvas.zoomIn': '放大',
   'canvas.framesLocked': '框位已锁定',
+  'canvas.choosePhoto': '选择照片',
+  'canvas.replacePhoto': '更换照片',
 
   'pages.title': '相册页',
   'pages.addPage': '+ 页面',

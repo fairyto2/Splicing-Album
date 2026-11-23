@@ -12,6 +12,7 @@ import {
   mmToPx,
   normalizeAngle,
   rectClipFunc,
+  toFrameLocal,
   zoomPlacement,
 } from './geometry';
 import type { CanvasSpec, ImagePlacement } from './types';
@@ -205,6 +206,26 @@ describe('zoomPlacement', () => {
     const p: ImagePlacement = { x: 0, y: 0, scale: 0.15 };
     const z = zoomPlacement(p, 2000, 1000, { x: 0, y: 0, w: 100, h: 100 }, 0.1, 0, 0);
     expect(z.scale).toBeGreaterThanOrEqual(0.1);
+  });
+
+  it('keeps the same source pixel under a moving pinch centre', () => {
+    const placement = { x: -50, y: -30, scale: 0.2 };
+    const start = { x: 40, y: 70 };
+    const end = { x: 55, y: 60 };
+    const result = zoomPlacement(placement, 2000, 1000, { x: 0, y: 0, w: 100, h: 100 },
+      1.5, start.x, start.y, end);
+    expect(result.scale).toBeCloseTo(0.3);
+    expect((end.x - result.x) / result.scale).toBeCloseTo((start.x - placement.x) / placement.scale);
+    expect((end.y - result.y) / result.scale).toBeCloseTo((start.y - placement.y) / placement.scale);
+  });
+});
+
+describe('toFrameLocal', () => {
+  it('maps a motion along a rotated frame edge to its unrotated local axis', () => {
+    const layer = { frame: { x: 30, y: 40, w: 100, h: 70 }, rotation: 90 };
+    const location = toFrameLocal({ x: 80, y: 100 }, layer);
+    expect(location.x).toBeCloseTo(75);
+    expect(location.y).toBeCloseTo(35);
   });
 });
 
