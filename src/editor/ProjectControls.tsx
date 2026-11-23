@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { albumProjectCodec } from '@/data/project';
 import { useT } from '@/i18n';
-import { saveBytes } from '@/platform';
+import { binaryFilePickerAccept, saveBytes } from '@/platform';
 import { decodeProjectFile, encodeProjectFile, PROJECT_FILE_NAME, PROJECT_FILE_TYPES } from '@/platform/projectFile';
 import { loadEditorProject, useEditorStore } from '@/state/editorStore';
 
@@ -41,7 +41,7 @@ export function ProjectControls() {
       <input
         ref={input}
         type="file"
-        accept={PROJECT_FILE_TYPES}
+        accept={binaryFilePickerAccept(PROJECT_FILE_TYPES)}
         hidden
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];

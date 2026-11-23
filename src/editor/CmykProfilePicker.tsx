@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useT } from '@/i18n';
 import { CmykProfileError, readCmykProfile, type CmykProfile } from '@/export/lcms';
+import { binaryFilePickerAccept } from '@/platform';
 
 export type CmykProfileSelection =
   | { status: 'matrix' }
@@ -37,7 +38,7 @@ export function CmykProfilePicker({ selection, onChange, disabled, required }: P
         {t('export.iccProfile')}
         <input
           type="file"
-          accept=".icc,.icm,application/vnd.iccprofile"
+          accept={binaryFilePickerAccept('.icc,.icm,application/vnd.iccprofile')}
           aria-describedby={statusId}
           aria-required={required}
           disabled={disabled || selection.status === 'loading'}

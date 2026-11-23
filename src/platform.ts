@@ -15,6 +15,14 @@ export function isCapacitor(): boolean {
   return typeof window !== 'undefined' && !!window.Capacitor;
 }
 
+export function binaryFilePickerAccept(types: string): string {
+  // Android's picker reports file extensions it does not recognize as binary files.
+  if (typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'android') {
+    return `${types},application/octet-stream`;
+  }
+  return types;
+}
+
 function browserDownload(name: string, bytes: Uint8Array, mime: string): void {
   const blob = new Blob([new Uint8Array(bytes)], { type: mime });
   const url = URL.createObjectURL(blob);
