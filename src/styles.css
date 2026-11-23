@@ -446,6 +446,12 @@ button.block {
   width: min(360px, calc(100% - 24px));
 }
 
+.export-dialog {
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+
 .modal label {
   display: flex;
   flex-direction: column;

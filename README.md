@@ -21,6 +21,7 @@ Import photos from a camera or phone, arrange them freely on a **masked multi-la
   - **CMYK** → uncompressed CMYK **TIFF** (print-ready), or **RGB PNG**.
   - Select a print shop's `.icc` or `.icm` CMYK output profile in the export dialog. LittleCMS converts sRGB to the selected profile offline and embeds the profile in the TIFF.
   - Matrix CMYK separation is available for workflows without a specified ICC profile.
+  - Export all album pages as a single RGB or CMYK PDF with trim and bleed boxes. CMYK PDF requires the print shop's output ICC profile.
   - Cross-platform save: Electron IPC dialogs (desktop) / Capacitor Filesystem (mobile) / browser download.
 - **Multi-language UI** — English and 简体中文, switchable from the toolbar.
 

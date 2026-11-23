@@ -12,9 +12,10 @@ interface Props {
   selection: CmykProfileSelection;
   onChange: (selection: CmykProfileSelection) => void;
   disabled?: boolean;
+  required?: boolean;
 }
 
-export function CmykProfilePicker({ selection, onChange, disabled }: Props) {
+export function CmykProfilePicker({ selection, onChange, disabled, required }: Props) {
   const { t } = useT();
   const statusId = useId();
 
@@ -38,6 +39,7 @@ export function CmykProfilePicker({ selection, onChange, disabled }: Props) {
           type="file"
           accept=".icc,.icm,application/vnd.iccprofile"
           aria-describedby={statusId}
+          aria-required={required}
           disabled={disabled || selection.status === 'loading'}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
@@ -47,14 +49,14 @@ export function CmykProfilePicker({ selection, onChange, disabled }: Props) {
         />
       </label>
       <p id={statusId} role={selection.status === 'error' ? 'alert' : 'status'}>
-        {selection.status === 'matrix' && t('export.iccMatrix')}
+        {selection.status === 'matrix' && t(required ? 'export.iccRequired' : 'export.iccMatrix')}
         {selection.status === 'loading' && t('export.iccLoading', { name: selection.fileName })}
         {selection.status === 'ready' && t('export.iccActive', { name: selection.profile.name })}
         {selection.status === 'error' && t(`export.iccError.${selection.problem}`, { name: selection.fileName })}
       </p>
       {(selection.status === 'ready' || selection.status === 'error') && (
         <button type="button" disabled={disabled} onClick={() => onChange({ status: 'matrix' })}>
-          {t('export.iccClear')}
+          {t(required ? 'export.iccRemove' : 'export.iccClear')}
         </button>
       )}
     </div>

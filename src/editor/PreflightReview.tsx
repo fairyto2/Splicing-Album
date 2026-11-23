@@ -4,11 +4,12 @@ import type { PrintFinding } from '@/export/preflight';
 interface Props {
   findings: PrintFinding[];
   allowEmpty: boolean;
+  disabled?: boolean;
   onAllowEmptyChange(allow: boolean): void;
   onLocate(finding: PrintFinding): void;
 }
 
-export function PreflightReview({ findings, allowEmpty, onAllowEmptyChange, onLocate }: Props) {
+export function PreflightReview({ findings, allowEmpty, disabled, onAllowEmptyChange, onLocate }: Props) {
   const { t } = useT();
   return (
     <section className="print-preflight" aria-label={t('preflight.title')}>
@@ -16,7 +17,7 @@ export function PreflightReview({ findings, allowEmpty, onAllowEmptyChange, onLo
       <ul>
         {findings.map((finding) => (
           <li key={`${finding.spreadId}:${finding.layerId}`}>
-            <button type="button" onClick={() => onLocate(finding)}>
+            <button type="button" disabled={disabled} onClick={() => onLocate(finding)}>
               {t('preflight.location', { pages: finding.pageNumbers.join(', '), name: finding.layerName })}
             </button>
             <span>
@@ -29,7 +30,8 @@ export function PreflightReview({ findings, allowEmpty, onAllowEmptyChange, onLo
       </ul>
       {findings.some((finding) => finding.kind === 'empty') && (
         <label className="preflight-confirm">
-          <input type="checkbox" checked={allowEmpty} onChange={(e) => onAllowEmptyChange(e.target.checked)} />
+          <input type="checkbox" checked={allowEmpty} disabled={disabled}
+            onChange={(e) => onAllowEmptyChange(e.target.checked)} />
           {t('preflight.allowEmpty')}
         </label>
       )}
