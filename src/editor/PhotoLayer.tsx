@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Group, Image as KonvaImage, Rect } from 'react-konva';
 import type Konva from 'konva';
-import type { Layer } from '@/data/types';
-import { clamp, rectClipFunc } from '@/data/geometry';
+import type { ImagePlacement, Layer } from '@/data/types';
+import { rectClipFunc } from '@/data/geometry';
 import { useImage } from '@/lib/imageCache';
 import { useEditorStore } from '@/state/editorStore';
 
@@ -11,15 +11,15 @@ interface Props {
   selected: boolean;
   zoom: number;
   frameLocked: boolean;
+  previewPlacement?: ImagePlacement;
   registerNode: (id: string, node: Konva.Rect | null) => void;
 }
 
 /**
  * One photo. Two interaction modes:
  *
- *  • Locked (template mode): the frame is fixed; the image is draggable to pan
- *    and wheel-zoomed to reframe, always staying clipped to (covering) the frame.
- *    Empty slots show a placeholder and accept library drops.
+ *  • Locked (template mode): the fixed frame clips the placement supplied by
+ *    the canvas controls. Empty slots show a placeholder.
  *
  *  • Unlocked (free mode): the frame handle is draggable + Transformer-resizable
  *    (the original behaviour).
@@ -27,10 +27,9 @@ interface Props {
  * In both modes the image is inside a clipped Group, so visible pixels are
  * always exactly image ∩ frame.
  */
-export function PhotoLayer({ layer, selected, zoom, frameLocked, registerNode }: Props) {
+export function PhotoLayer({ layer, selected, zoom, frameLocked, previewPlacement, registerNode }: Props) {
   const img = useImage(layer.imageSrc);
   const rectRef = useRef<Konva.Rect>(null);
-  const setLayerPlacement = useEditorStore((s) => s.setLayerPlacement);
   const updateLayerFrame = useEditorStore((s) => s.updateLayerFrame);
   const selectLayer = useEditorStore((s) => s.selectLayer);
 
@@ -41,20 +40,11 @@ export function PhotoLayer({ layer, selected, zoom, frameLocked, registerNode }:
 
   const onSelect = () => selectLayer(layer.id);
   const hasImage = layer.imageW > 0 && !!img;
+  const placement = previewPlacement ?? layer.placement;
 
   // Frame centre in canvas space — the rotation pivot (matches export renderer).
   const cx = layer.frame.x + layer.frame.w / 2;
   const cy = layer.frame.y + layer.frame.h / 2;
-
-  // --- locked mode: pan the image within the frame (clamped to stay covering) ---
-  const clampDrag = (node: Konva.Node) => {
-    const drawW = layer.imageW * layer.placement.scale;
-    const drawH = layer.imageH * layer.placement.scale;
-    const cx = drawW >= layer.frame.w ? clamp(node.x(), layer.frame.w - drawW, 0) : node.x();
-    const cy = drawH >= layer.frame.h ? clamp(node.y(), layer.frame.h - drawH, 0) : node.y();
-    if (cx !== node.x()) node.x(cx);
-    if (cy !== node.y()) node.y(cy);
-  };
 
   // --- unlocked mode: commit frame move/resize ---
   // The handle uses a centre offset (so it can rotate about its centre), so
@@ -87,36 +77,23 @@ export function PhotoLayer({ layer, selected, zoom, frameLocked, registerNode }:
           x={-layer.frame.w / 2}
           y={-layer.frame.h / 2}
           clipFunc={rectClipFunc(layer.frame) as never}
-          listening={frameLocked}
+          listening={false}
         >
           {hasImage ? (
             <KonvaImage
               image={img}
-              x={layer.placement.x}
-              y={layer.placement.y}
+              x={placement.x}
+              y={placement.y}
               width={layer.imageW}
               height={layer.imageH}
-              scaleX={layer.placement.scale}
-              scaleY={layer.placement.scale}
-              draggable={frameLocked}
-              onMouseDown={onSelect}
-              onTap={onSelect}
-              onDragMove={(e) => clampDrag(e.target)}
-              onDragEnd={(e) =>
-                setLayerPlacement(layer.id, {
-                  x: e.target.x(),
-                  y: e.target.y(),
-                  scale: layer.placement.scale,
-                })
-              }
+              scaleX={placement.scale}
+              scaleY={placement.scale}
             />
           ) : (
             <Rect
               width={layer.frame.w}
               height={layer.frame.h}
               fill={frameLocked ? '#2a2a33' : '#d9d9d9'}
-              onMouseDown={onSelect}
-              onTap={onSelect}
             />
           )}
         </Group>

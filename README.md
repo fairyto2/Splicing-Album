@@ -8,18 +8,24 @@ Import photos from a camera or phone, arrange them freely on a **masked multi-la
 
 ## Features
 
-- **Multi-layer canvas with correct masking** — every photo is a layer whose visible pixels are exactly `image ∩ frame` (clipped via Konva `clipFunc`). Add, drag, resize, reorder, and set opacity/fit per layer. Undo/redo included.
+- **Multi-page albums** — use the page strip to add, duplicate, remove and reorder single pages or facing spreads. A panoramic photo can occupy one frame across the fold. Switch between either side and the full spread as you edit.
+- **Photo and text layers** — crop photos inside their frames, rotate and reorder layers, and add editable titles and captions. Page and layer edits support undo and redo.
 - **Layout templates**
   - Built-in grids (1/2/3/4/6-up).
-  - **Author your own**: add empty slots (`+ Slot`), drag/resize them freely, then **Save**.
+  - Add photo slots and text frames, adjust their sizes and positions, then select **Save**.
   - Saved templates persist across restarts and appear under **My templates**.
   - Import / export template JSON.
-  - Applying a template **locks frame positions** — you only fill slots and reframe images.
-- **Image library (待选图库)** — import images into a palette, then **drag** them onto template slots. Reframe any image by **drag (pan)** + **scroll (zoom)** within its locked frame.
+  - Applying a template locks those frame positions. Fill the photo slots and edit the text in place.
+- **Image library (待选图库)** — search by filename, filter used and unused photos, and open the page and frame from a photo's usage list. Drag from the library on desktop or tap a frame and choose a photo on mobile. Pan or zoom the photo inside the locked frame with a mouse or touch gestures.
+- **Automatic layout** — select photos in the library, set their order and the maximum photos per page, then preview the chosen templates and crops before adding the pages.
+- **Project files** — save a `.splicing-album` file to carry the editable layout and original photos, including the working library. The editor restores the last saved local draft on startup. Open a legacy `album.json`, select a layer with a missing original, and use **Relink original photo** to recover it with its crop intact.
 - **Export**
-  - Composite at a target DPI with bleed.
+  - Set bleed and safe margins in **Print settings**. Use **Fill to bleed edge** on an unlocked photo and toggle the print guides while you edit.
+  - Review missing originals, empty frames and effective photo resolution before saving a print file.
   - **CMYK** → uncompressed CMYK **TIFF** (print-ready), or **RGB PNG**.
-  - CMYK separation is offline (matrix/UCR) behind a swappable `ColorConverter`; `lcms-wasm` ICC conversion is the documented upgrade path.
+  - Select a print shop's `.icc` or `.icm` CMYK output profile in the export dialog. LittleCMS converts sRGB to the selected profile offline and embeds the profile in the TIFF.
+  - Matrix CMYK separation is available for workflows without a specified ICC profile.
+  - Export all album pages as a single RGB or CMYK PDF with trim and bleed boxes. CMYK PDF requires the print shop's output ICC profile.
   - Cross-platform save: Electron IPC dialogs (desktop) / Capacitor Filesystem (mobile) / browser download.
 - **Multi-language UI** — English and 简体中文, switchable from the toolbar.
 
@@ -76,22 +82,20 @@ Run a single test file: `npx vitest run src/data/geometry.test.ts`.
 - `vite build` → `dist/` (Capacitor `webDir`, `base: './'` for relative asset URLs).
 - `electron-vite build` → `out/`, reusing the same root `index.html` + `src/`.
 
-**The data model drives everything; the scene graph is never serialized.** `src/data/types.ts` (`Rect`, `Layer`, `CanvasSpec`, `Template`, `Document`) is plain JSON. Konva nodes are derived from it at render time (`stage.toJSON()` drops `clipFunc` + images, so the model is the source of truth for templates and undo/redo).
+**Album data** lives in `src/data/album.ts`. Each ordered spread wraps one `Document` and represents one or two physical pages. The editor derives its Konva nodes from the model at render time. The project archive and local draft store capture the album, library and original photo bytes.
 
-**Layer = masked image** (`src/editor/PhotoLayer.tsx`): a clipped `Group` holding the image, plus an interactive frame handle. Two modes:
-- *Unlocked (design / free layout)*: drag/resize the frame.
-- *Locked (template mode)*: frame is fixed; the image is pannable (drag) + zoomable (scroll), always covering the frame.
+**Photo and text rendering.** The photo layer clips the image to its frame. The text layer shares layout and drawing with the print renderer through `src/lib/drawText.ts`. Frame transforms and crop gestures commit to the history when they finish.
 
-**Export pipeline** (`src/export/`): `render.ts` composites the document (with bleed) to an offscreen canvas at the export DPI; `color.ts` → CMYK; `tiff/writeCmykTiff.ts` → CMYK TIFF. All behind a swappable `ColorConverter` / `exportDocument` seam.
+**Export pipeline** (`src/export/`). Print checks validate originals and effective PPI. The canvas renderer composites each spread with bleed at the chosen DPI. PDF export places the same spread raster on both facing pages and crops it to each page's trim and bleed bounds.
 
 **i18n** (`src/i18n/`): a lightweight Zustand-backed dictionary with `{placeholder}` interpolation; language persists in `localStorage`. Add a language by adding a key set to `translations`.
 
 ```
 src/
   data/        # plain serializable model + geometry (tested)
-  state/       # Zustand store (document, library, templates) + Zundo history
+  state/       # Zustand album, library and template state plus Zundo history
   editor/      # react-konva canvas editor + panels/dialogs
-  export/      # offscreen render → CMYK → TIFF (tested)
+  export/      # print checks, raster rendering, color conversion and PDF export
   lib/         # image cache
   i18n/        # dictionaries + useT() hook
   platform.ts  # cross-platform file save/open
@@ -100,10 +104,9 @@ electron/      # main / preload / ipc
 
 ## Status & limitations
 
-- CMYK separation is offline matrix/UCR (not ICC-profile-managed yet); `lcms-wasm` integration is the next step behind the existing seam.
-- Layer rotation and tiled (oversized, >32k px) export are deferred.
-- Native Capacitor builds (`cap add ios/android`) require local Xcode / Android SDK — config + `cap sync` are scaffolded only.
-- Desktop packaging is unsigned (no Apple Developer ID); right-click → Open on first launch if macOS warns.
+- Very large print sizes are subject to the platform's single-canvas limits.
+- Native Capacitor builds require a local Android SDK or Xcode. The Android project is in `android/`.
+- Desktop packaging is unsigned. On macOS use **Open** from the app's context menu if prompted.
 
 ## License
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useEditorStore } from '@/state/editorStore';
+import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
-import { templateFromDocument } from '@/data/template';
+import { templateFromSpreadView } from '@/data/album';
 import { canvasDesignSize } from '@/data/geometry';
 
 interface Props {
@@ -11,7 +11,8 @@ interface Props {
 
 /** Save the current layout (its frames) as a reusable, persisted template. */
 export function SaveTemplateDialog({ open, onClose }: Props) {
-  const doc = useEditorStore((s) => s.document);
+  const spread = useEditorStore(selectActiveSpread);
+  const view = useEditorStore((s) => s.spreadView);
   const addUserTemplate = useEditorStore((s) => s.addUserTemplate);
   const [name, setName] = useState('');
   const { t } = useT();
@@ -22,13 +23,15 @@ export function SaveTemplateDialog({ open, onClose }: Props) {
 
   if (!open) return null;
 
+  const template = templateFromSpreadView(spread, view, name.trim() || t('saveTpl.placeholder'));
+  const slotCount = template.slots.length + (template.textSlots?.length ?? 0);
   const save = () => {
-    addUserTemplate(templateFromDocument(doc, name.trim() || t('saveTpl.placeholder')));
+    if (slotCount === 0) return;
+    addUserTemplate(template);
     onClose();
   };
 
-  const { w, h } = canvasDesignSize(doc.canvas);
-  const slotCount = doc.layers.length;
+  const { w, h } = canvasDesignSize(template.canvas);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -49,9 +52,9 @@ export function SaveTemplateDialog({ open, onClose }: Props) {
         <p className="muted">
           {t('saveTpl.summary', {
             count: slotCount,
-            wmm: doc.canvas.widthMM,
-            hmm: doc.canvas.heightMM,
-            dpi: doc.canvas.dpi,
+            wmm: template.canvas.widthMM,
+            hmm: template.canvas.heightMM,
+            dpi: template.canvas.dpi,
             wpx: w,
             hpx: h,
           })}

@@ -23,7 +23,10 @@
     "test:run": "vitest run"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "konva": "^10.3.0",
+    "lcms-wasm": "1.0.5",
+    "pdf-lib": "1.17.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-konva": "^19.2.5",

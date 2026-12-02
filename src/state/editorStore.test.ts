@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { useEditorStore, undo, redo } from './editorStore';
+import { selectDocument, useEditorStore, undo, redo } from './editorStore';
 import { createDocument } from '@/data/document';
 import type { Document, Layer, Template } from '@/data/types';
 import { DOCUMENT_VERSION, TEMPLATE_VERSION } from '@/data/types';
@@ -7,8 +7,8 @@ import { canvasDesignSize } from '@/data/geometry';
 
 /** Full reset between tests. */
 function reset() {
+  useEditorStore.getState().loadDocument(createDocument());
   useEditorStore.setState({
-    document: createDocument(),
     selectedLayerId: null,
     zoom: 1,
     library: [],
@@ -20,6 +20,15 @@ function reset() {
 
 beforeEach(reset);
 
+function currentDocument() {
+  return selectDocument(useEditorStore.getState());
+}
+
+function setDocument(patch: Partial<Document>, selectedId: string | null = null) {
+  useEditorStore.getState().loadDocument({ ...currentDocument(), ...patch });
+  useEditorStore.getState().selectLayer(selectedId);
+}
+
 // ---------------------------------------------------------------------------
 // Initial state
 // ---------------------------------------------------------------------------
@@ -27,9 +36,10 @@ beforeEach(reset);
 describe('initial state', () => {
   it('starts with the default A4 canvas and no layers', () => {
     const s = useEditorStore.getState();
-    expect(s.document.version).toBe(DOCUMENT_VERSION);
-    expect(s.document.layers).toEqual([]);
-    expect(s.document.frameLocked).toBe(false);
+    const document = selectDocument(s);
+    expect(document.version).toBe(DOCUMENT_VERSION);
+    expect(document.layers).toEqual([]);
+    expect(document.frameLocked).toBe(false);
     expect(s.selectedLayerId).toBeNull();
     expect(s.library).toEqual([]);
     expect(s.userTemplates).toEqual([]);
@@ -42,11 +52,11 @@ describe('initial state', () => {
 
 describe('addPhoto — free mode', () => {
   it('creates a new layer with a cover fit placement', () => {
-    const doc = useEditorStore.getState().document;
+    const doc = currentDocument();
     expect(doc.layers.length).toBe(0);
 
     useEditorStore.getState().addPhoto('data:image,1', 1600, 900);
-    const layers = useEditorStore.getState().document.layers;
+    const layers = currentDocument().layers;
     expect(layers.length).toBe(1);
 
     const l = layers[0];
@@ -55,7 +65,7 @@ describe('addPhoto — free mode', () => {
     expect(l.imageH).toBe(900);
     expect(l.fit).toBe('cover');
     // frame is centred within the canvas
-    const { w, h } = canvasDesignSize(useEditorStore.getState().document.canvas);
+    const { w, h } = canvasDesignSize(currentDocument().canvas);
     expect(Math.abs(l.frame.x + l.frame.w / 2 - w / 2)).toBeLessThan(1);
     expect(Math.abs(l.frame.y + l.frame.h / 2 - h / 2)).toBeLessThan(1);
     // placement covers the frame
@@ -66,36 +76,13 @@ describe('addPhoto — free mode', () => {
 
   it('selects the newly added layer', () => {
     useEditorStore.getState().addPhoto('data:image,2', 100, 100);
-    const { selectedLayerId, document } = useEditorStore.getState();
-    expect(selectedLayerId).toBe(document.layers[0].id);
+    expect(useEditorStore.getState().selectedLayerId).toBe(currentDocument().layers[0].id);
   });
 
   it('fills a selected empty slot instead of creating a new layer', () => {
-    // Set up a doc with one empty slot
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        layers: [
-          {
-            id: 'slot1',
-            name: 'Slot 1',
-            imageSrc: '',
-            imageW: 0,
-            imageH: 0,
-            frame: { x: 10, y: 10, w: 200, h: 150 },
-            rotation: 0,
-            placement: { x: 0, y: 0, scale: 1 },
-            opacity: 1,
-            zIndex: 1,
-            fit: 'cover',
-          },
-        ],
-        frameLocked: false,
-      },
-      selectedLayerId: 'slot1',
-    }));
+    setDocument({ layers: [emptySlot('slot1', 10, 10, 200, 150)] }, 'slot1');
     useEditorStore.getState().addPhoto('data:image,3', 2000, 1000);
-    const layers = useEditorStore.getState().document.layers;
+    const layers = currentDocument().layers;
     expect(layers.length).toBe(1);
     expect(layers[0].imageSrc).toBe('data:image,3');
     expect(layers[0].id).toBe('slot1');
@@ -109,48 +96,32 @@ describe('addPhoto — free mode', () => {
 
 describe('addPhoto — locked mode', () => {
   it('fills the selected empty slot', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        frameLocked: true,
-        layers: [
-          emptySlot('a', 10, 10, 100, 100),
-          emptySlot('b', 120, 10, 100, 100),
-        ],
-      },
-      selectedLayerId: 'a',
-    }));
+    setDocument({
+      frameLocked: true,
+      layers: [
+        emptySlot('a', 10, 10, 100, 100),
+        emptySlot('b', 120, 10, 100, 100),
+      ],
+    }, 'a');
     useEditorStore.getState().addPhoto('data:locked', 800, 600);
-    const layers = useEditorStore.getState().document.layers;
+    const layers = currentDocument().layers;
     expect(layers.find((l) => l.id === 'a')?.imageSrc).toBe('data:locked');
     expect(layers.find((l) => l.id === 'b')?.imageSrc).toBe(''); // untouched
   });
 
   it('fills the first empty slot when none is selected', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        frameLocked: true,
-        layers: [emptySlot('x', 0, 0, 80, 80)],
-      },
-      selectedLayerId: null,
-    }));
+    setDocument({ frameLocked: true, layers: [emptySlot('x', 0, 0, 80, 80)] });
     useEditorStore.getState().addPhoto('data:auto', 400, 300);
-    expect(useEditorStore.getState().document.layers[0].imageSrc).toBe('data:auto');
+    expect(currentDocument().layers[0].imageSrc).toBe('data:auto');
   });
 
   it('does nothing when all slots are filled', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        frameLocked: true,
-        layers: [
-          { ...emptySlot('f', 0, 0, 100, 100), imageSrc: 'x', imageW: 10, imageH: 10 },
-        ],
-      },
-    }));
+    setDocument({
+      frameLocked: true,
+      layers: [{ ...emptySlot('f', 0, 0, 100, 100), imageSrc: 'x', imageW: 10, imageH: 10 }],
+    });
     useEditorStore.getState().addPhoto('data:ignored', 400, 300);
-    expect(useEditorStore.getState().document.layers[0].imageSrc).toBe('x');
+    expect(currentDocument().layers[0].imageSrc).toBe('x');
   });
 });
 
@@ -160,14 +131,9 @@ describe('addPhoto — locked mode', () => {
 
 describe('fillSlot', () => {
   it('sets the image and a valid cover placement', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        layers: [emptySlot('s', 20, 20, 160, 120)],
-      },
-    }));
+    setDocument({ layers: [emptySlot('s', 20, 20, 160, 120)] });
     useEditorStore.getState().fillSlot('s', 'data:z', 2000, 1000);
-    const l = useEditorStore.getState().document.layers[0];
+    const l = currentDocument().layers[0];
     expect(l.imageSrc).toBe('data:z');
     expect(l.imageW).toBe(2000);
     expect(l.imageH).toBe(1000);
@@ -193,7 +159,7 @@ describe('applyTemplate', () => {
       ],
     };
     useEditorStore.getState().applyTemplate(tpl);
-    const doc = useEditorStore.getState().document;
+    const doc = currentDocument();
     expect(doc.frameLocked).toBe(true);
     expect(doc.layers.length).toBe(2);
     expect(doc.layers.every((l) => l.imageSrc === '')).toBe(true);
@@ -207,11 +173,11 @@ describe('applyTemplate', () => {
 
 describe('setFrameLocked', () => {
   it('toggles the locked flag', () => {
-    expect(useEditorStore.getState().document.frameLocked).toBe(false);
+    expect(currentDocument().frameLocked).toBe(false);
     useEditorStore.getState().setFrameLocked(true);
-    expect(useEditorStore.getState().document.frameLocked).toBe(true);
+    expect(currentDocument().frameLocked).toBe(true);
     useEditorStore.getState().setFrameLocked(false);
-    expect(useEditorStore.getState().document.frameLocked).toBe(false);
+    expect(currentDocument().frameLocked).toBe(false);
   });
 });
 
@@ -221,29 +187,18 @@ describe('setFrameLocked', () => {
 
 describe('setLayerPlacement', () => {
   it('clamps placement so the image keeps covering the frame', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        layers: [
-          {
-            id: 'p1',
-            name: 'P1',
-            imageSrc: 'x',
-            imageW: 2000,
-            imageH: 1000,
-            frame: { x: 0, y: 0, w: 100, h: 100 },
-            rotation: 0,
-            placement: { x: 0, y: 0, scale: 0.15 },
-            opacity: 1,
-            zIndex: 1,
-            fit: 'cover',
-          },
-        ],
-      },
-    }));
+    setDocument({
+      layers: [{
+        ...emptySlot('p1', 0, 0, 100, 100),
+        imageSrc: 'x',
+        imageW: 2000,
+        imageH: 1000,
+        placement: { x: 0, y: 0, scale: 0.15 },
+      }],
+    });
     // Try to set scale below cover scale (0.1)
     useEditorStore.getState().setLayerPlacement('p1', { x: 0, y: 0, scale: 0.02 });
-    const pl = useEditorStore.getState().document.layers[0].placement;
+    const pl = currentDocument().layers[0].placement;
     expect(pl.scale).toBe(0.1); // clamped up
   });
 });
@@ -254,62 +209,43 @@ describe('setLayerPlacement', () => {
 
 describe('layer CRUD', () => {
   it('removeLayer deletes the layer and deselects it', () => {
-    useEditorStore.setState((s) => ({
-      document: { ...s.document, layers: [emptySlot('d', 0, 0, 10, 10)] },
-      selectedLayerId: 'd',
-    }));
+    setDocument({ layers: [emptySlot('d', 0, 0, 10, 10)] }, 'd');
     useEditorStore.getState().removeLayer('d');
-    expect(useEditorStore.getState().document.layers.length).toBe(0);
+    expect(currentDocument().layers.length).toBe(0);
     expect(useEditorStore.getState().selectedLayerId).toBeNull();
   });
 
   it('moveLayerZ swaps z-indices', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        layers: [
-          { ...emptySlot('a', 0, 0, 10, 10), zIndex: 1 },
-          { ...emptySlot('b', 0, 0, 10, 10), zIndex: 2 },
-        ],
-      },
-    }));
+    setDocument({
+      layers: [
+        emptySlot('a', 0, 0, 10, 10),
+        { ...emptySlot('b', 0, 0, 10, 10), zIndex: 2 },
+      ],
+    });
     useEditorStore.getState().moveLayerZ('a', 'up');
-    const layers = useEditorStore.getState().document.layers;
+    const layers = currentDocument().layers;
     expect(layers.find((l) => l.id === 'a')!.zIndex).toBe(2);
     expect(layers.find((l) => l.id === 'b')!.zIndex).toBe(1);
   });
 
   it('setLayerOpacity updates the value', () => {
-    useEditorStore.setState((s) => ({
-      document: { ...s.document, layers: [emptySlot('o', 0, 0, 10, 10)] },
-    }));
+    setDocument({ layers: [emptySlot('o', 0, 0, 10, 10)] });
     useEditorStore.getState().setLayerOpacity('o', 0.5);
-    expect(useEditorStore.getState().document.layers[0].opacity).toBe(0.5);
+    expect(currentDocument().layers[0].opacity).toBe(0.5);
   });
 
   it('setLayerFit recomputes placement', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        layers: [
-          {
-            id: 'fit',
-            name: 'F',
-            imageSrc: 'x',
-            imageW: 2000,
-            imageH: 1000,
-            frame: { x: 0, y: 0, w: 100, h: 100 },
-            rotation: 0,
-            placement: { x: 0, y: 0, scale: 0.1 },
-            opacity: 1,
-            zIndex: 1,
-            fit: 'cover',
-          },
-        ],
-      },
-    }));
+    setDocument({
+      layers: [{
+        ...emptySlot('fit', 0, 0, 100, 100),
+        imageSrc: 'x',
+        imageW: 2000,
+        imageH: 1000,
+        placement: { x: 0, y: 0, scale: 0.1 },
+      }],
+    });
     useEditorStore.getState().setLayerFit('fit', 'contain');
-    const l = useEditorStore.getState().document.layers[0];
+    const l = currentDocument().layers[0];
     expect(l.fit).toBe('contain');
     // contain scale = min(100/2000, 100/1000) = 0.05 → clamped to cover 0.1
     expect(l.placement.scale).toBe(0.1);
@@ -322,22 +258,16 @@ describe('layer CRUD', () => {
 
 describe('template authoring', () => {
   it('newTemplate clears layers and unlocks', () => {
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        frameLocked: true,
-        layers: [emptySlot('x', 0, 0, 10, 10)],
-      },
-    }));
+    setDocument({ frameLocked: true, layers: [emptySlot('x', 0, 0, 10, 10)] });
     useEditorStore.getState().newTemplate();
-    const doc = useEditorStore.getState().document;
+    const doc = currentDocument();
     expect(doc.layers.length).toBe(0);
     expect(doc.frameLocked).toBe(false);
   });
 
   it('addSlot adds a centred empty frame and unlocks', () => {
     useEditorStore.getState().addSlot();
-    const doc = useEditorStore.getState().document;
+    const doc = currentDocument();
     expect(doc.layers.length).toBe(1);
     expect(doc.layers[0].imageSrc).toBe('');
     expect(doc.frameLocked).toBe(false);
@@ -418,13 +348,13 @@ describe('user templates', () => {
 describe('undo / redo', () => {
   it('undoes an addPhoto and redo brings it back', () => {
     useEditorStore.getState().addPhoto('undo-me', 100, 100);
-    expect(useEditorStore.getState().document.layers.length).toBe(1);
+    expect(currentDocument().layers.length).toBe(1);
 
     undo();
-    expect(useEditorStore.getState().document.layers.length).toBe(0);
+    expect(currentDocument().layers.length).toBe(0);
 
     redo();
-    expect(useEditorStore.getState().document.layers.length).toBe(1);
+    expect(currentDocument().layers.length).toBe(1);
   });
 
   it('tracks only document changes (not selection/library)', () => {
@@ -435,27 +365,9 @@ describe('undo / redo', () => {
   });
 
   it('undoes applyTemplate and restores the pre-template state', () => {
-    // First, set up a state with one layer
-    useEditorStore.setState((s) => ({
-      document: {
-        ...s.document,
-        layers: [
-          {
-            id: 'pre',
-            name: 'Pre',
-            imageSrc: 'x',
-            imageW: 10,
-            imageH: 10,
-            frame: { x: 0, y: 0, w: 10, h: 10 },
-            rotation: 0,
-            placement: { x: 0, y: 0, scale: 1 },
-            opacity: 1,
-            zIndex: 1,
-            fit: 'cover',
-          },
-        ],
-      },
-    }));
+    setDocument({
+      layers: [{ ...emptySlot('pre', 0, 0, 10, 10), imageSrc: 'x', imageW: 10, imageH: 10 }],
+    });
     useEditorStore.getState().applyTemplate({
       version: TEMPLATE_VERSION,
       name: 'Tpl',
@@ -464,14 +376,14 @@ describe('undo / redo', () => {
     });
 
     // After apply, doc has 1 slot, locked
-    expect(useEditorStore.getState().document.layers.length).toBe(1);
-    expect(useEditorStore.getState().document.frameLocked).toBe(true);
+    expect(currentDocument().layers.length).toBe(1);
+    expect(currentDocument().frameLocked).toBe(true);
 
     undo();
     // Undo restores the pre-template state (1 layer, unlocked)
-    expect(useEditorStore.getState().document.layers.length).toBe(1);
-    expect(useEditorStore.getState().document.frameLocked).toBe(false);
-    expect(useEditorStore.getState().document.layers[0].id).toBe('pre');
+    expect(currentDocument().layers.length).toBe(1);
+    expect(currentDocument().frameLocked).toBe(false);
+    expect(currentDocument().layers[0].id).toBe('pre');
   });
 });
 
@@ -482,36 +394,33 @@ describe('undo / redo', () => {
 describe('setLayerRotation', () => {
   it('sets and normalizes the rotation', () => {
     useEditorStore.getState().addPhoto('data:rot', 100, 100);
-    const id = useEditorStore.getState().document.layers[0].id;
+    const id = currentDocument().layers[0].id;
     useEditorStore.getState().setLayerRotation(id, 45);
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(45);
+    expect(currentDocument().layers[0].rotation).toBe(45);
     // normalizes out-of-range input into (-180, 180]
     useEditorStore.getState().setLayerRotation(id, 270);
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(-90);
+    expect(currentDocument().layers[0].rotation).toBe(-90);
   });
 
   it('works in locked (template) mode', () => {
-    useEditorStore.setState((s) => ({
-      document: { ...s.document, frameLocked: true, layers: [emptySlot('r', 0, 0, 50, 50)] },
-      selectedLayerId: 'r',
-    }));
+    setDocument({ frameLocked: true, layers: [emptySlot('r', 0, 0, 50, 50)] }, 'r');
     useEditorStore.getState().setLayerRotation('r', 30);
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(30);
+    expect(currentDocument().layers[0].rotation).toBe(30);
   });
 
   it('records one undo entry per change and undo restores it', () => {
     useEditorStore.getState().addPhoto('data:rot2', 100, 100);
-    const id = useEditorStore.getState().document.layers[0].id;
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(0);
+    const id = currentDocument().layers[0].id;
+    expect(currentDocument().layers[0].rotation).toBe(0);
     useEditorStore.getState().setLayerRotation(id, 20);
     useEditorStore.getState().setLayerRotation(id, -20);
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(-20);
+    expect(currentDocument().layers[0].rotation).toBe(-20);
     undo();
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(20);
+    expect(currentDocument().layers[0].rotation).toBe(20);
     undo();
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(0);
+    expect(currentDocument().layers[0].rotation).toBe(0);
     redo();
-    expect(useEditorStore.getState().document.layers[0].rotation).toBe(20);
+    expect(currentDocument().layers[0].rotation).toBe(20);
   });
 });
 

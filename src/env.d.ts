@@ -8,5 +8,5 @@ interface DesktopApi {
 
 interface Window {
   desktop?: DesktopApi;
-  Capacitor?: unknown;
+  Capacitor?: { getPlatform?: () => string };
 }

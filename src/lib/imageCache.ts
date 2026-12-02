@@ -10,21 +10,37 @@ import { useEffect, useReducer } from 'react';
 const cache = new Map<string, HTMLImageElement>();
 const listeners = new Map<string, Set<() => void>>();
 
-function load(src: string): void {
-  if (!src || cache.has(src)) return;
+function load(src: string): HTMLImageElement {
+  const cached = cache.get(src);
+  if (cached) return cached;
   const img = new Image();
   img.decoding = 'async';
-  img.onload = () => {
+  const notify = () => {
     listeners.get(src)?.forEach((fn) => fn());
   };
+  img.onload = notify;
+  img.onerror = notify;
   img.src = src;
   cache.set(src, img);
+  return img;
+}
+
+export async function decodeImage(src: string): Promise<HTMLImageElement> {
+  const img = load(src);
+  await img.decode();
+  return img;
 }
 
 export function getCachedImage(src: string): HTMLImageElement | undefined {
   const img = cache.get(src);
   if (img && img.complete && img.naturalWidth > 0) return img;
   return undefined;
+}
+
+export function useUnreadableImage(src: string): boolean {
+  useImage(src);
+  const img = cache.get(src);
+  return Boolean(img?.complete && img.naturalWidth === 0);
 }
 
 /** React hook: returns the decoded image for `src`, or undefined until loaded. */
