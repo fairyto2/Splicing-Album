@@ -8,9 +8,9 @@ interface Props {
   layout: ReturnType<typeof useAutomaticLayout>;
 }
 
-export function AutomaticLayoutTools({ layout }: Props) {
+export function AutomaticLayoutTools({ layout, isMobile }: Props & { isMobile: boolean }) {
   const { t } = useT();
-  const { draft, library, templates, selected, change } = layout;
+  const { draft, templates, selected, change } = layout;
   if (!draft) return null;
 
   const { mode } = draft;
@@ -39,36 +39,28 @@ export function AutomaticLayoutTools({ layout }: Props) {
           </label>
           <AutoLayoutBackground options={layout.backdrop} />
         </div>
-        <fieldset>
+        {selected.length > 0 && <fieldset>
           <legend>{t('auto.photos')}</legend>
-          <div className="auto-layout-buttons">
-            <button onClick={() => change({ photoIds: library.map((photo) => photo.id) })}>{t('auto.selectAll')}</button>
-            <button onClick={() => change({ photoIds: [] })}>{t('common.clear')}</button>
-          </div>
           <div className="auto-layout-list">
-            {library.map((photo, index) => {
-              const order = selected.indexOf(photo);
+            {selected.map((photo, index) => {
               const name = photo.name ?? t('auto.photo', { index: index + 1 });
               return (
                 <div className="auto-option" key={photo.id}>
-                  <label>
-                    <input type="checkbox" checked={order >= 0} onChange={(e) => change({ photoIds: e.currentTarget.checked
-                      ? [...photoIds, photo.id]
-                      : photoIds.filter((id) => id !== photo.id),
-                    })} />
+                  <span className="auto-photo-name" title={name}>
                     <img src={photo.src} alt="" loading="lazy" />
-                    <span title={name}>{name}</span>
-                  </label>
-                  {order >= 0 && <span>{order + 1}</span>}
-                  {order > 0 && <button aria-label={t('auto.earlier', { name })} onClick={() => movePhoto(order, order - 1)}>↑</button>}
-                  {order >= 0 && order < selected.length - 1 && (
-                    <button aria-label={t('auto.later', { name })} onClick={() => movePhoto(order, order + 1)}>↓</button>
+                    <span>{name}</span>
+                  </span>
+                  {index > 0 && <button aria-label={t('auto.earlier', { name })} onClick={() => movePhoto(index, index - 1)}>↑</button>}
+                  {index < selected.length - 1 && (
+                    <button aria-label={t('auto.later', { name })} onClick={() => movePhoto(index, index + 1)}>↓</button>
                   )}
+                  <button aria-label={t('auto.removePhoto', { name })}
+                    onClick={() => change({ photoIds: photoIds.filter((id) => id !== photo.id) })}>×</button>
                 </div>
               );
             })}
           </div>
-        </fieldset>
+        </fieldset>}
         {mode === 'template' ? (
           <fieldset>
             <legend>{t('auto.templates')}</legend>
@@ -93,7 +85,8 @@ export function AutomaticLayoutTools({ layout }: Props) {
       </div>
       <div className="auto-layout-actions">
         <span role="status" className="auto-layout-status">
-          {layout.status ? t(layout.status) : t('auto.previewCount', { count: layout.previews.length })}
+          {layout.status ? t(isMobile && layout.status === 'auto.dropPhotos' ? 'auto.tapPhotos' : layout.status)
+            : t('auto.previewCount', { count: layout.previews.length })}
         </span>
         {layout.canVary && (
           <button disabled={!layout.canApply} onClick={() => change({ variation: draft.variation + 1 })}>{t('auto.another')}</button>

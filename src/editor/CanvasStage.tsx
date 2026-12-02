@@ -4,7 +4,7 @@ import { Group, Image as KImage, Layer as KLayer, Rect, Stage, Transformer } fro
 import type Konva from 'konva';
 import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
-import type { Layer as LayerT } from '@/data/types';
+import type { Layer as LayerT, LibraryImage } from '@/data/types';
 import { spreadViewBounds, type AlbumSpread } from '@/data/album';
 import { toFrameLocal, zoomPlacement, type Point } from '@/data/geometry';
 import { printBounds } from '@/data/printGeometry';
@@ -18,6 +18,7 @@ import { PrintSettingsDialog } from './PrintSettingsDialog';
 
 interface Props {
   onChoosePhoto?(layerId: string): void;
+  onDropPhoto?(image: LibraryImage): void;
   layoutPreview?: AlbumSpread | null;
 }
 
@@ -27,7 +28,7 @@ function pointInLayerFrame(point: Point, layer: LayerT): boolean {
   return x >= 0 && x <= layer.frame.w && y >= 0 && y <= layer.frame.h;
 }
 
-export function CanvasStage({ onChoosePhoto, layoutPreview }: Props) {
+export function CanvasStage({ onChoosePhoto, onDropPhoto, layoutPreview }: Props) {
   const active = useEditorStore(selectActiveSpread);
   const activeView = useEditorStore((s) => s.spreadView);
   const activeLayerId = useEditorStore((s) => s.selectedLayerId);
@@ -41,6 +42,7 @@ export function CanvasStage({ onChoosePhoto, layoutPreview }: Props) {
   const selectLayer = useEditorStore((s) => s.selectLayer);
   const setLayerPlacement = useEditorStore((s) => s.setLayerPlacement);
   const fillSlot = useEditorStore((s) => s.fillSlot);
+  const addPhoto = useEditorStore((s) => s.addPhoto);
   const setCanvas = useEditorStore((s) => s.setCanvas);
   const { t } = useT();
 
@@ -118,9 +120,10 @@ export function CanvasStage({ onChoosePhoto, layoutPreview }: Props) {
   }, [offsetX, offsetY, vp.h, vp.w, zoom]);
 
   const sorted = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
+  const pointInCanvas = (point: Point) => point.x >= clipX && point.x <= clipX + clipWidth &&
+    point.y >= bleed.y && point.y <= bleed.y + bleed.h;
   const layerAt = (point: Point, matches: (layer: LayerT) => boolean = () => true): LayerT | undefined => {
-    if (point.x < clipX || point.x > clipX + clipWidth ||
-        point.y < bleed.y || point.y > bleed.y + bleed.h) return;
+    if (!pointInCanvas(point)) return;
     for (let index = sorted.length - 1; index >= 0; index--) {
       const layer = sorted[index];
       if (matches(layer) && pointInLayerFrame(point, layer)) return layer;
@@ -171,18 +174,25 @@ export function CanvasStage({ onChoosePhoto, layoutPreview }: Props) {
     setLayerPlacement(top.id, np);
   };
 
-  // Drop a library image onto a frame to fill it.
   const handleDrop = (e: ReactDragEvent) => {
     e.preventDefault();
     const id = e.dataTransfer.getData('application/x-library-id') || e.dataTransfer.getData('text/plain');
     if (!id) return;
     const item = library.find((i) => i.id === id);
     if (!item) return;
+    if (onDropPhoto) {
+      onDropPhoto(item);
+      return;
+    }
     const point = toCanvasPoint(e.clientX, e.clientY);
-    const slot = point && layerAt(point, (layer) => !layer.text);
-    if (!slot) return;
-    fillSlot(slot.id, item.src, item.w, item.h);
-    selectLayer(slot.id);
+    if (!point || !pointInCanvas(point)) return;
+    const slot = layerAt(point, (layer) => !layer.text);
+    if (slot) {
+      fillSlot(slot.id, item.src, item.w, item.h);
+      selectLayer(slot.id);
+    } else if (!doc.frameLocked) {
+      addPhoto(item.src, item.w, item.h, point);
+    }
   };
 
   const handleStageMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -201,11 +211,12 @@ export function CanvasStage({ onChoosePhoto, layoutPreview }: Props) {
       data-crop-locked={!readOnly && doc.frameLocked ? '' : undefined}
       data-layout-preview={layoutPreview ? '' : undefined}
       {...handlers}
-      onDragOver={readOnly ? undefined : (e) => {
+      onDragOver={readOnly && !onDropPhoto ? undefined : (e) => {
+        if (onDropPhoto && !e.dataTransfer.types.includes('application/x-library-id')) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }}
-      onDrop={readOnly ? undefined : handleDrop}
+      onDrop={readOnly && !onDropPhoto ? undefined : handleDrop}
     >
       <div className="stage-tools">
         {onChoosePhoto && selected && (

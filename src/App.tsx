@@ -55,6 +55,11 @@ function Editor({ projectStatus, isMobile }: { projectStatus: ReactNode; isMobil
   };
 
   const placeLibraryPhoto = (image: LibraryImage) => {
+    if (layoutOpen) {
+      layout.addPhoto(image);
+      setDrawer(null);
+      return;
+    }
     if (drawer?.panel !== 'library' || !drawer.target) return;
     const { spreadId, layerId } = drawer.target;
     const state = useEditorStore.getState();
@@ -72,11 +77,12 @@ function Editor({ projectStatus, isMobile }: { projectStatus: ReactNode; isMobil
       <Toolbar isMobile={isMobile} onToggleLayout={() => {
         setDrawer(null);
         layout.toggle();
-      }} layoutTools={layoutOpen ? <AutomaticLayoutTools layout={layout} /> : undefined} />
+      }} layoutTools={layoutOpen ? <AutomaticLayoutTools layout={layout} isMobile={isMobile} /> : undefined} />
       {projectStatus}
       <div className="workspace">
         {!isMobile && <LibraryPanel />}
-        <CanvasStage layoutPreview={preview} onChoosePhoto={isMobile ? openLibrary : undefined} />
+        <CanvasStage layoutPreview={preview} onDropPhoto={layoutOpen ? layout.addPhoto : undefined}
+          onChoosePhoto={isMobile ? openLibrary : undefined} />
         {!isMobile && !layoutOpen && <LayerPanel />}
       </div>
       {layoutOpen ? <AutomaticLayoutPreviews layout={layout} /> : <AlbumPages />}
@@ -102,7 +108,8 @@ function Editor({ projectStatus, isMobile }: { projectStatus: ReactNode; isMobil
           <div className="drawer-backdrop" onClick={() => setDrawer(null)} />
           <aside className={`drawer ${drawer.panel === 'library' ? 'left' : 'right'}`}>
             {drawer.panel === 'library'
-              ? <LibraryPanel onChoosePhoto={drawer.target ? placeLibraryPhoto : undefined} onLocate={() => setDrawer(null)} />
+              ? <LibraryPanel onChoosePhoto={layoutOpen || drawer.target ? placeLibraryPhoto : undefined}
+                  onLocate={() => setDrawer(null)} />
               : <LayerPanel />}
           </aside>
         </>

@@ -28,7 +28,6 @@ export function Toolbar({ isMobile, onToggleLayout, layoutTools }: Props) {
   const newTemplate = useEditorStore((s) => s.newTemplate);
   const addSlot = useEditorStore((s) => s.addSlot);
   const userTemplates = useEditorStore((s) => s.userTemplates);
-  const hasPhotos = useEditorStore((s) => s.library.length > 0);
   const { canUndo, canRedo } = useHistory();
   const { t, lang, setLang } = useT();
 
@@ -67,12 +66,13 @@ export function Toolbar({ isMobile, onToggleLayout, layoutTools }: Props) {
   const [more, setMore] = useState(false);
   const layoutOpen = Boolean(layoutTools);
   const layoutToggle = (
-    <button type="button" className={layoutOpen ? 'primary' : ''}
-      disabled={!layoutOpen && !hasPhotos} aria-expanded={layoutOpen} aria-controls="automatic-layout"
+    <button type="button" className="auto-layout-switch" role="switch"
+      aria-checked={layoutOpen} aria-controls="automatic-layout"
       onClick={() => {
         setMore(false);
         onToggleLayout();
       }}>
+      <span aria-hidden="true" className="auto-layout-switch-track" />
       {t('auto.title')}
     </button>
   );

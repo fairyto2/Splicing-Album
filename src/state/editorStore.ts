@@ -5,7 +5,7 @@ import type { CanvasSpec, Document, Fit, ImagePlacement, Layer, LibraryImage, Re
 import type { ProjectContents } from '@/data/project';
 import { createDocument, maxZIndex } from '@/data/document';
 import { defaultTextContent, initialTextFrame, isTextContent } from '@/data/text';
-import { clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle } from '@/data/geometry';
+import { clampPlacement, defaultFrameForAspect, fitPlacement, normalizeAngle, type Point } from '@/data/geometry';
 import {
   createAlbum, createSpread, layersOutsideView, layoutFromTemplate, spreadViewBounds,
   type Album, type AlbumSpread, type PageCount, type SpreadView,
@@ -22,7 +22,7 @@ export interface EditorState {
   library: LibraryImage[];
 
   // --- document mutators (each creates one undo entry) ---
-  addPhoto(src: string, naturalW: number, naturalH: number): void;
+  addPhoto(src: string, naturalW: number, naturalH: number, position?: Point): void;
   addText(role: TextRole): void;
   setLayerText(id: string, patch: Partial<Omit<TextContent, 'role'>>): void;
   /** Fill an empty template-slot layer with an image, cover-fit. */
@@ -141,7 +141,7 @@ export const useEditorStore = create<EditorState>()(
       library: [],
       userTemplates: readUserTemplates(),
 
-      addPhoto: (src, naturalW, naturalH) => {
+      addPhoto: (src, naturalW, naturalH, position) => {
         const state = get();
         const active = selectActiveSpread(state);
         const { document } = active;
@@ -160,7 +160,7 @@ export const useEditorStore = create<EditorState>()(
         }
 
         // Free mode: add a new movable, resizable layer.
-        const selected = slotsInView.find((l) => l.id === selectedLayerId);
+        const selected = position ? undefined : slotsInView.find((l) => l.id === selectedLayerId);
         if (selected) {
           get().fillSlot(selected.id, src, naturalW, naturalH);
           return;
@@ -170,7 +170,12 @@ export const useEditorStore = create<EditorState>()(
           ? document.canvas.widthMM
           : document.canvas.widthMM / 2 };
         const frame = defaultFrameForAspect(pageCanvas, naturalW / naturalH);
-        frame.x += bounds.x;
+        if (position) {
+          frame.x = Math.max(bounds.x, Math.min(position.x - frame.w / 2, bounds.x + bounds.w - frame.w));
+          frame.y = Math.max(bounds.y, Math.min(position.y - frame.h / 2, bounds.y + bounds.h - frame.h));
+        } else {
+          frame.x += bounds.x;
+        }
         const layer: Layer = {
           id: uuid(),
           name: `Photo ${document.layers.length + 1}`,

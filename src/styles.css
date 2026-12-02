@@ -227,6 +227,36 @@ input.num {
   padding-top: 8px;
 }
 
+.auto-layout-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.auto-layout-switch-track {
+  display: inline-flex;
+  align-items: center;
+  width: 25px;
+  height: 14px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--border);
+}
+
+.auto-layout-switch-track::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.auto-layout-switch[aria-checked='true'] .auto-layout-switch-track {
+  justify-content: flex-end;
+  background: var(--accent);
+}
+
 .auto-layout-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
@@ -294,7 +324,7 @@ input.num {
 
 .auto-layout-buttons,
 .auto-option,
-.automatic-layout .auto-option label,
+.auto-photo-name,
 .automatic-layout label.auto-option {
   display: flex;
   flex-direction: row;
@@ -308,10 +338,19 @@ input.num {
   object-fit: cover;
 }
 
-.auto-option label span {
+.auto-photo-name {
+  min-width: 0;
+  flex: 1;
+}
+
+.auto-photo-name span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.auto-photo-name img {
+  flex: 0 0 auto;
 }
 
 .auto-option button {

@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { planAlbumLayout, type PlannedPage } from '@/data/automaticLayout';
 import { photoArrangementArea, planPhotoArrangement, type ArrangementRegion } from '@/data/photoArrangement';
 import { builtInTemplates } from '@/data/template';
-import type { CanvasSpec } from '@/data/types';
+import type { CanvasSpec, LibraryImage } from '@/data/types';
 import { createShapeMask } from '@/lib/photoLayoutMask';
 import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import { useAutoLayoutBackground } from './AutoLayoutBackground';
@@ -50,7 +50,7 @@ export function useAutomaticLayout() {
     if (!previewDraft) return { pages: [] };
     const { mode, photoIds, templateIndexes, settings, variation } = previewDraft;
     const selected = photoIds.map((id) => libraryById.get(id)).filter((photo) => photo !== undefined);
-    if (!selected.length) return { pages: [], status: 'auto.choosePhotos' };
+    if (!selected.length) return { pages: [], status: 'auto.dropPhotos' };
 
     const maximumPerPage = previewDraft.limits[mode];
     if (!Number.isSafeInteger(maximumPerPage) || maximumPerPage < 1) {
@@ -108,7 +108,7 @@ export function useAutomaticLayout() {
   };
 
   return {
-    draft, library, selected, templates, backdrop, previews, index, setPageIndex, canApply, canVary,
+    draft, selected, templates, backdrop, previews, index, setPageIndex, canApply, canVary,
     aspect: area ? area.w / area.h : canvas.widthMM / canvas.heightMM,
     status: pending ? 'auto.updating' : status,
     close,
@@ -126,6 +126,12 @@ export function useAutomaticLayout() {
     },
     change(changes: Partial<LayoutDraft>) {
       setDraft((current) => current && { ...current, variation: 0, ...changes });
+    },
+    addPhoto({ id }: LibraryImage) {
+      setDraft((current) => {
+        if (!current || current.photoIds.includes(id)) return current;
+        return { ...current, photoIds: [...current.photoIds, id], variation: 0 };
+      });
     },
     apply() {
       if (!canApply) return;
