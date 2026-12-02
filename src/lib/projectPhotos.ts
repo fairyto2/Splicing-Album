@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import { discardCachedImage } from './imageCache';
 
 interface ProjectPhoto {
   id: string;
@@ -18,7 +19,9 @@ export function getProjectPhoto(src: string): ProjectPhoto | undefined {
 }
 
 export function releaseProjectPhoto(src: string): void {
-  if (originals.delete(src)) URL.revokeObjectURL(src);
+  if (!originals.delete(src)) return;
+  discardCachedImage(src);
+  URL.revokeObjectURL(src);
 }
 
 export function isMissingProjectPhoto(src: string): boolean {

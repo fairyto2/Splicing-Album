@@ -353,7 +353,7 @@ export const useEditorStore = create<EditorState>()(
         if (spreads.length === 0) return s;
         const [first] = s.album.spreads;
         if (replaceBlankPage && s.album.spreads.length === 1 && first.pageCount === 1 &&
-            first.document.layers.length === 0) {
+            first.document.layers.length === 0 && !first.document.background) {
           return insertSpreads({ ...s, album: { ...s.album, spreads: [] } }, 0, spreads);
         }
         return insertSpreads(s, s.album.spreads.length, spreads);

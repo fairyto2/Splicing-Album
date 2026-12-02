@@ -6,7 +6,7 @@ import type { LoadedImages } from './render';
 interface FindingLocation {
   spreadId: string;
   pageNumbers: number[];
-  layerId: string;
+  layerId?: string;
   layerName: string;
 }
 
@@ -19,6 +19,7 @@ export type PrintFinding = FindingLocation & (
 export interface PrintPreflight {
   findings: PrintFinding[];
   imagesBySpread: Map<string, LoadedImages>;
+  backgroundsBySpread: Map<string, HTMLImageElement>;
 }
 
 interface PreflightOptions {
@@ -38,15 +39,29 @@ export async function preflightAlbum(album: Album, options: PreflightOptions): P
   const pages = albumPages(album);
   const findings: PrintFinding[] = [];
   const imagesBySpread = new Map<string, LoadedImages>();
+  const backgroundsBySpread = new Map<string, HTMLImageElement>();
 
   for (const spread of album.spreads) {
     if (options.spreadId && spread.id !== options.spreadId) continue;
     const spreadPages = pages.filter((page) => page.spread === spread);
-    const { canvas } = spread.document;
+    const { canvas, background } = spread.document;
     const layers = spread.document.layers.filter((layer) => !layer.text);
-    const loaded = await Promise.allSettled(
-      layers.map((layer) => layer.imageSrc ? decodeImage(layer.imageSrc) : Promise.resolve(null)),
-    );
+    const [backgroundResult, ...loaded] = await Promise.allSettled([
+      background?.kind === 'image' ? decodeImage(background.imageSrc) : Promise.resolve(null),
+      ...layers.map((layer) => layer.imageSrc ? decodeImage(layer.imageSrc) : Promise.resolve(null)),
+    ]);
+    if (background?.kind === 'image') {
+      if (backgroundResult.status === 'fulfilled' && backgroundResult.value) {
+        backgroundsBySpread.set(spread.id, backgroundResult.value);
+      } else {
+        findings.push({
+          kind: 'missing',
+          spreadId: spread.id,
+          pageNumbers: spreadPages.map(({ number }) => number),
+          layerName: background.name ?? '',
+        });
+      }
+    }
     const images: LoadedImages = {};
     imagesBySpread.set(spread.id, images);
     for (const [index, layer] of layers.entries()) {
@@ -72,5 +87,5 @@ export async function preflightAlbum(album: Album, options: PreflightOptions): P
     }
   }
 
-  return { findings, imagesBySpread };
+  return { findings, imagesBySpread, backgroundsBySpread };
 }

@@ -2,6 +2,7 @@ import type { Document, Layer } from '@/data/types';
 import { canvasExportSize } from '@/data/geometry';
 import { drawText } from '@/lib/drawText';
 import { printBounds } from '@/data/printGeometry';
+import { drawBackgroundCover, rasterizePageBackground } from '@/lib/pageBackground';
 
 export type LayerImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
@@ -10,6 +11,9 @@ export type LoadedImages = Record<string, LayerImage>;
 
 interface RenderOptions {
   preview?: boolean;
+  includeBleed?: boolean;
+  paper?: boolean;
+  backgroundImage?: HTMLImageElement;
 }
 
 /**
@@ -25,9 +29,13 @@ export function renderDocumentToCanvas(
   exportDpi: number,
   options: RenderOptions = {},
 ): HTMLCanvasElement {
-  const { w: outW, h: outH } = canvasExportSize(doc.canvas, exportDpi);
-  const { bleed } = printBounds(doc.canvas);
-  if (![outW, outH, bleed.w, bleed.h].every((value) => Number.isFinite(value) && value > 0)) {
+  const includeBleed = options.includeBleed !== false;
+  const { w: outW, h: outH } = canvasExportSize(
+    includeBleed ? doc.canvas : { ...doc.canvas, bleedMM: 0 }, exportDpi,
+  );
+  const { bleed, trim } = printBounds(doc.canvas);
+  const output = includeBleed ? bleed : trim;
+  if (![outW, outH, output.w, output.h, bleed.w, bleed.h].every((value) => Number.isFinite(value) && value > 0)) {
     throw new Error('Print dimensions must be positive and finite');
   }
   const canvas = document.createElement('canvas');
@@ -36,13 +44,29 @@ export function renderDocumentToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas context unavailable');
 
-  // White print background.
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, outW, outH);
+  if (doc.background?.kind !== 'transparent' || options.paper) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outW, outH);
+  }
 
-  const scaleX = outW / bleed.w;
-  const scaleY = outH / bleed.h;
-  ctx.setTransform(scaleX, 0, 0, scaleY, -bleed.x * scaleX, -bleed.y * scaleY);
+  const scaleX = outW / output.w;
+  const scaleY = outH / output.h;
+  ctx.setTransform(scaleX, 0, 0, scaleY, -output.x * scaleX, -output.y * scaleY);
+  if (doc.background?.kind === 'image') {
+    const image = options.backgroundImage;
+    if (!image && !options.preview) throw new Error('Missing or unreadable page background image');
+    if (image) {
+      if (doc.background.blurMM > 0) {
+        const bitmap = rasterizePageBackground(image, doc.canvas, doc.background.blurMM, Math.max(scaleX, scaleY));
+        ctx.drawImage(bitmap, bleed.x, bleed.y, bleed.w, bleed.h);
+        bitmap.width = 0;
+        bitmap.height = 0;
+      } else {
+        drawBackgroundCover(ctx, image, bleed);
+      }
+    }
+  }
+
   const layers = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
   for (const layer of layers) {
     drawLayer(ctx, layer, images[layer.id], doc.canvas.dpi, options.preview === true);

@@ -1,5 +1,5 @@
-import type { CanvasSpec, Document, Layer } from './types';
-import { DOCUMENT_VERSION } from './types';
+import type { CanvasSpec, Document, Layer, PageBackground } from './types';
+import { DOCUMENT_VERSION, MAX_BACKGROUND_BLUR_MM } from './types';
 import { isTextContent } from './text';
 
 /** Default physical canvas: A4 landscape @ 300 DPI with a 3 mm bleed. */
@@ -26,6 +26,15 @@ export function parseDocument(json: string): Document {
   return readDocument(JSON.parse(json));
 }
 
+function isPageBackground(value: unknown): value is PageBackground {
+  if (!value || typeof value !== 'object' || !('kind' in value)) return false;
+  return value.kind === 'transparent' || (value.kind === 'image'
+    && 'imageSrc' in value && typeof value.imageSrc === 'string' && value.imageSrc.length > 0
+    && 'blurMM' in value && typeof value.blurMM === 'number'
+    && Number.isFinite(value.blurMM) && value.blurMM >= 0 && value.blurMM <= MAX_BACKGROUND_BLUR_MM
+    && (!('name' in value) || value.name === undefined || typeof value.name === 'string'));
+}
+
 export function readDocument(value: unknown): Document {
   if (!value || typeof value !== 'object' || !('version' in value) || value.version !== DOCUMENT_VERSION) {
     const version = value && typeof value === 'object' && 'version' in value ? value.version : undefined;
@@ -33,6 +42,9 @@ export function readDocument(value: unknown): Document {
   }
   if (!('canvas' in value) || !value.canvas || !('layers' in value) || !Array.isArray(value.layers)) {
     throw new Error('Invalid document: missing canvas or layers');
+  }
+  if ('background' in value && value.background !== undefined && !isPageBackground(value.background)) {
+    throw new Error('Invalid page background');
   }
   for (const layer of value.layers) {
     if (!layer || typeof layer.imageSrc !== 'string') throw new Error('Invalid document: missing layer image source');

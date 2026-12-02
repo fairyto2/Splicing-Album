@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent } from 'react';
-import { Group, Layer as KLayer, Rect, Stage, Transformer } from 'react-konva';
+import { Group, Image as KImage, Layer as KLayer, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
@@ -8,6 +8,8 @@ import type { Layer as LayerT } from '@/data/types';
 import { spreadViewBounds } from '@/data/album';
 import { toFrameLocal, zoomPlacement, type Point } from '@/data/geometry';
 import { printBounds } from '@/data/printGeometry';
+import { useImage } from '@/lib/imageCache';
+import { rasterizePageBackground } from '@/lib/pageBackground';
 import { PhotoLayer } from './PhotoLayer';
 import { usePhotoReframe } from './usePhotoReframe';
 import { TextLayer } from './TextLayer';
@@ -52,6 +54,14 @@ export function CanvasStage({ onChoosePhoto }: Props) {
   }, []);
 
   const { bleed } = printBounds(doc.canvas);
+  const { background } = doc;
+  const transparent = background?.kind === 'transparent';
+  const backgroundImage = useImage(background?.kind === 'image' ? background.imageSrc : '');
+  const backgroundBitmap = useMemo(() => {
+    if (!backgroundImage || background?.kind !== 'image' || bleed.w <= 0 || bleed.h <= 0) return undefined;
+    return rasterizePageBackground(backgroundImage, doc.canvas, background.blurMM,
+      Math.min(1, 1600 / Math.max(bleed.w, bleed.h)));
+  }, [background, backgroundImage, bleed.w, bleed.h, doc.canvas]);
   const { x: viewX, w: viewWidth } = spreadViewBounds(spread, view);
   const singleSide = pageCount === 2 && view !== 'spread';
   const clipX = singleSide && view === 'right' ? viewX : bleed.x;
@@ -200,6 +210,12 @@ export function CanvasStage({ onChoosePhoto }: Props) {
         {doc.frameLocked && <span className="badge">{t('canvas.framesLocked')}</span>}
       </div>
 
+      {transparent && vp.w > 0 && vp.h > 0 && (
+        <div className="stage-checkerboard" aria-hidden="true" style={{
+          left: offsetX + clipX * zoom, top: offsetY + bleed.y * zoom,
+          width: clipWidth * zoom, height: bleed.h * zoom,
+        }} />
+      )}
       {vp.w > 0 && vp.h > 0 && (
         <Stage
           ref={stageRef}
@@ -216,7 +232,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
               scaleY={zoom}
               clip={singleSide ? { x: clipX, y: bleed.y, width: clipWidth, height: bleed.h } : undefined}
             >
-              <Rect
+              {!transparent && <Rect
                 name="background"
                 x={bleed.x}
                 y={bleed.y}
@@ -227,7 +243,11 @@ export function CanvasStage({ onChoosePhoto }: Props) {
                 shadowColor="rgba(0,0,0,0.45)"
                 shadowOffsetX={0}
                 shadowOffsetY={4 / zoom}
-              />
+              />}
+              {backgroundBitmap && (
+                <KImage image={backgroundBitmap} x={bleed.x} y={bleed.y} width={bleed.w} height={bleed.h}
+                  listening={false} />
+              )}
               <Group clipX={bleed.x} clipY={bleed.y} clipWidth={bleed.w} clipHeight={bleed.h}>
                 {sorted.map((layer) => {
                   const props = {

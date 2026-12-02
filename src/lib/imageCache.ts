@@ -37,6 +37,10 @@ export function getCachedImage(src: string): HTMLImageElement | undefined {
   return undefined;
 }
 
+export function discardCachedImage(src: string): void {
+  cache.delete(src);
+}
+
 export function useUnreadableImage(src: string): boolean {
   useImage(src);
   const img = cache.get(src);

@@ -179,6 +179,13 @@ input.num {
   background: white;
 }
 
+.spread-thumbnail[data-transparent],
+.stage-checkerboard {
+  background-color: #fafafa;
+  background-image: conic-gradient(#d9d9df 25%, transparent 0 50%, #d9d9df 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+
 .library-filter,
 .library-entry {
   display: grid;
@@ -226,6 +233,29 @@ input.num {
 .auto-layout-options fieldset {
   min-width: 0;
   border: 1px solid var(--border);
+}
+
+.auto-background {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+}
+
+.auto-background-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: end;
+  gap: 6px;
+}
+
+.auto-background-file span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .auto-layout-list {
@@ -471,6 +501,12 @@ button.block {
   position: relative;
   overflow: hidden;
   background: #121216;
+}
+
+.stage-checkerboard {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
 }
 
 .stage-wrap[data-crop-locked] .konvajs-content {

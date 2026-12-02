@@ -18,7 +18,10 @@ export function PreflightReview({ findings, allowEmpty, disabled, onAllowEmptyCh
         {findings.map((finding) => (
           <li key={`${finding.spreadId}:${finding.layerId}`}>
             <button type="button" disabled={disabled} onClick={() => onLocate(finding)}>
-              {t('preflight.location', { pages: finding.pageNumbers.join(', '), name: finding.layerName })}
+              {t('preflight.location', {
+                pages: finding.pageNumbers.join(', '),
+                name: finding.layerId === undefined && !finding.layerName ? t('background.title') : finding.layerName,
+              })}
             </button>
             <span>
               {finding.kind === 'resolution'

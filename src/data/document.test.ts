@@ -34,6 +34,14 @@ describe('serializeDocument / parseDocument', () => {
   it('rejects an unsupported version', () => {
     expect(() => parseDocument(JSON.stringify({ version: 7, canvas: {}, layers: [] }))).toThrow();
   });
+
+  it('reads a legacy page without a background and rejects invalid blur settings', () => {
+    const legacy = createDocument();
+    expect(parseDocument(serializeDocument(legacy)).background).toBeUndefined();
+    expect(() => parseDocument(serializeDocument({
+      ...legacy, background: { kind: 'image', imageSrc: 'data:image/png,example', blurMM: -1 },
+    }))).toThrow('Invalid page background');
+  });
 });
 
 describe('maxZIndex', () => {

@@ -5,6 +5,7 @@ import { builtInTemplates } from '@/data/template';
 import { useT } from '@/i18n';
 import { createShapeMask } from '@/lib/photoLayoutMask';
 import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
+import { AutoLayoutBackground, useAutoLayoutBackground } from './AutoLayoutBackground';
 import { defaultArrangementSettings, PhotoArrangementFields, type ArrangementMode } from './PhotoArrangementFields';
 import { SpreadThumbnail } from './SpreadThumbnail';
 
@@ -34,6 +35,18 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
   const [plan, setPlan] = useState<PlannedPage[] | null>(null);
   const [variation, setVariation] = useState(0);
   const [error, setError] = useState('');
+  const backdrop = useAutoLayoutBackground();
+  const { background } = backdrop;
+  const previewPages = useMemo(() => background && plan ? plan.map((page) => ({
+    ...page,
+    spread: { ...page.spread, document: { ...page.spread.document, background } },
+  })) : plan, [background, plan]);
+
+  const clearPreview = () => {
+    setPlan(null);
+    setError('');
+    setVariation(0);
+  };
   const maximum = limits[mode];
   const libraryById = new Map(library.map((item) => [item.id, item]));
   const selected = photos.map((id) => libraryById.get(id)).filter((photo) => photo !== undefined);
@@ -44,18 +57,12 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
   if (spread.pageCount === 2 && view !== 'spread') canvas.bindingEdge = view === 'left' ? 'right' : 'left';
   const area = photoArrangementArea(canvas);
   const validMaximum = Number.isSafeInteger(maximum) && maximum >= 1;
-  const canPreview = selected.length > 0 && validMaximum && (mode === 'template'
+  const canPreview = backdrop.ready && selected.length > 0 && validMaximum && (mode === 'template'
     ? eligible.length > 0
     : Number.isFinite(settings.gapMM) && settings.gapMM >= 0 && (mode !== 'text' || !!settings.text.trim()));
   const canVary = mode !== 'template' && (mode === 'rectangle'
     ? Math.min(maximum, selected.length) > 1 && (settings.order === 'automatic' || settings.order === 'ordered')
     : selected.length > 1 || settings.repeat);
-
-  const clearPreview = () => {
-    setPlan(null);
-    setError('');
-    setVariation(0);
-  };
 
   const updatePhotos = (ids: string[]) => {
     setPhotos(ids);
@@ -126,6 +133,7 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
             }} />
           </label>
         </div>
+        <AutoLayoutBackground options={backdrop} />
         <div className="auto-layout-options">
           <fieldset>
             <legend>{t('auto.photos')}</legend>
@@ -185,14 +193,16 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
           )}
         </div>
         {error && <p className="auto-layout-error" role="alert">{error}</p>}
-        {plan && (
+        {previewPages && (
           <>
             <div className="auto-preview-header">
-              <h3>{t('auto.previewCount', { count: plan.length })}</h3>
-              {canVary && <button onClick={() => preview(variation + 1)}>{t('auto.another')}</button>}
+              <h3>{t('auto.previewCount', { count: previewPages.length })}</h3>
+              {canVary && (
+                <button disabled={!backdrop.ready} onClick={() => preview(variation + 1)}>{t('auto.another')}</button>
+              )}
             </div>
             <ol className="auto-page-previews">
-              {plan.map(({ spread, photos: pagePhotos }, index) => (
+              {previewPages.map(({ spread, photos: pagePhotos }, index) => (
                 <li key={spread.id}>
                   <SpreadThumbnail doc={spread.document} large={mode !== 'template'} />
                   <span>{t('auto.pagePhotos', { page: index + 1, count: pagePhotos.length })}</span>
@@ -209,9 +219,10 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
           <button disabled={!canPreview} onClick={() => preview()}>
             {t('auto.preview')}
           </button>
-          <button className="primary" disabled={!plan?.length} onClick={() => {
-            if (!plan?.length) return;
-            appendSpreads(plan.map(({ spread }) => spread), true);
+          <button className="primary" disabled={!previewPages?.length || !backdrop.ready} onClick={() => {
+            if (!previewPages?.length || !backdrop.ready) return;
+            appendSpreads(previewPages.map(({ spread }) => spread), true);
+            backdrop.keepPhoto();
             onClose();
           }}>{t('auto.apply')}</button>
         </div>

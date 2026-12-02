@@ -82,10 +82,17 @@ export interface Layer {
   text?: TextContent;
 }
 
+export const MAX_BACKGROUND_BLUR_MM = 30;
+
+export type PageBackground =
+  | { kind: 'transparent' }
+  | { kind: 'image'; imageSrc: string; blurMM: number; name?: string };
+
 export interface Document {
   version: typeof DOCUMENT_VERSION;
   canvas: CanvasSpec;
   layers: Layer[];
+  background?: PageBackground;
   /**
    * When true (e.g. after applying a template) frame positions are locked: the
    * user can only fill slots with images and reframe each image within its
