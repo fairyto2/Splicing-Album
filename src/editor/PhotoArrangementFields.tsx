@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { RectangleOrder } from '@/data/photoArrangement';
 import type { ShapePoint } from '@/data/shapePacking';
 import type { LibraryImage } from '@/data/types';
@@ -109,11 +109,40 @@ function PolygonEditor({ points, aspect, onChange }: {
   );
 }
 
-export function PhotoArrangementFields({ mode, settings, photos, aspect, onChange }: {
+export function PolygonSettings({ settings, aspect, onChange, onOpen }: {
+  settings: ArrangementSettings;
+  aspect: number;
+  onChange(settings: ArrangementSettings): void;
+  onOpen(): void;
+}) {
+  const { t } = useT();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => {
+        onOpen();
+        dialog.current?.showModal();
+      }}>{t('auto.editPolygon')}</button>
+      <dialog ref={dialog} className="modal auto-polygon-dialog" aria-labelledby={title}>
+        <h2 id={title}>{t('auto.editPolygon')}</h2>
+        <PolygonEditor points={settings.points} aspect={aspect} onChange={(points) => onChange({ ...settings, points })} />
+        <label className="auto-repeat">
+          <input type="checkbox" checked={settings.repeat} onChange={(e) => onChange({ ...settings, repeat: e.currentTarget.checked })} />
+          {t('auto.repeat')}
+        </label>
+        <form method="dialog" className="modal-actions">
+          <button className="primary" type="submit">{t('common.done')}</button>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
+export function PhotoArrangementFields({ mode, settings, photos, onChange }: {
   mode: ArrangementMode;
   settings: ArrangementSettings;
   photos: LibraryImage[];
-  aspect: number;
   onChange(settings: ArrangementSettings): void;
 }) {
   const { t } = useT();
@@ -152,14 +181,6 @@ export function PhotoArrangementFields({ mode, settings, photos, aspect, onChang
           </label>
         </>
       )}
-      {mode === 'polygon' && (
-        <PolygonEditor points={settings.points} aspect={aspect} onChange={(points) => update({ points })} />
-      )}
-      <label>
-        {t('auto.gap')}
-        <input type="number" min={0} step="any" value={Number.isFinite(settings.gapMM) ? settings.gapMM : ''}
-          onChange={(e) => update({ gapMM: e.currentTarget.valueAsNumber })} />
-      </label>
       <label>
         {t('auto.preferredPhoto')}
         <select value={photos.some(({ id }) => id === settings.preferredPhoto) ? settings.preferredPhoto : ''}
@@ -170,7 +191,7 @@ export function PhotoArrangementFields({ mode, settings, photos, aspect, onChang
           ))}
         </select>
       </label>
-      {mode !== 'rectangle' && (
+      {mode === 'text' && (
         <label className="auto-repeat">
           <input type="checkbox" checked={settings.repeat} onChange={(e) => update({ repeat: e.currentTarget.checked })} />
           {t('auto.repeat')}

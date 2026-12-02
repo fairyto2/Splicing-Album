@@ -75,44 +75,39 @@ export function AutoLayoutBackground({ options }: { options: ReturnType<typeof u
   const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   return (
-    <fieldset className="auto-background">
-      <legend>{t('background.title')}</legend>
-      <div className="auto-background-fields">
-        <label>
-          {t('background.mode')}
-          <select value={options.mode} onChange={(event) => options.chooseMode(event.currentTarget.value as BackgroundMode)}>
-            <option value="white">{t('background.white')}</option>
-            <option value="transparent">{t('background.transparent')}</option>
-            <option value="image">{t('background.image')}</option>
-            <option value="photo-fill">{t('background.photoFill')}</option>
-          </select>
-        </label>
-        {options.mode === 'image' && (
-          <div className="auto-background-file">
-            <button type="button" disabled={options.busy} onClick={() => input.current?.click()}>
-              {t(options.photo ? 'background.replace' : 'background.add')}
-            </button>
-            <input ref={input} type="file" accept="image/*" hidden disabled={options.busy} onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = '';
-              if (file) void options.upload(file);
-            }} />
-            {options.photo && <span title={options.photo.name}>{options.photo.name}</span>}
-            {options.busy && <span role="status">{t('background.reading')}</span>}
-          </div>
-        )}
-        {options.mode === 'photo-fill' && (
-          <label>
-            {t('background.blur')} <output>{options.blurMM} mm</output>
-            <input type="range" min={0} max={MAX_BACKGROUND_BLUR_MM} step={0.5}
-              aria-label={t('background.blur')}
-              value={options.blurMM} onChange={(event) => options.changeBlur(event.currentTarget.valueAsNumber)} />
-          </label>
-        )}
-      </div>
-      {options.mode === 'image' && options.invalidFile && (
-        <p className="auto-layout-error" role="alert">{t('background.invalidFile')}</p>
+    <div className="auto-background">
+      <label className="auto-inline-field">
+        {t('background.mode')}
+        <select value={options.mode} onChange={(event) => options.chooseMode(event.currentTarget.value as BackgroundMode)}>
+          <option value="white">{t('background.white')}</option>
+          <option value="transparent">{t('background.transparent')}</option>
+          <option value="image">{t('background.image')}</option>
+          <option value="photo-fill">{t('background.photoFill')}</option>
+        </select>
+      </label>
+      {options.mode === 'image' && (
+        <>
+          <button type="button" disabled={options.busy} title={options.photo?.name} onClick={() => input.current?.click()}>
+            {t(options.busy ? 'background.reading' : options.photo ? 'background.replace' : 'background.add')}
+          </button>
+          <input ref={input} type="file" accept="image/*" hidden disabled={options.busy} onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void options.upload(file);
+          }} />
+        </>
       )}
-    </fieldset>
+      {options.mode === 'photo-fill' && (
+        <label className="auto-inline-field" title={t('background.blur')}>
+          <input type="range" min={0} max={MAX_BACKGROUND_BLUR_MM} step={0.5}
+            aria-label={t('background.blur')}
+            value={options.blurMM} onChange={(event) => options.changeBlur(event.currentTarget.valueAsNumber)} />
+          <output>{options.blurMM} mm</output>
+        </label>
+      )}
+      {options.mode === 'image' && options.invalidFile && (
+        <span className="auto-layout-error" role="alert">{t('background.invalidFile')}</span>
+      )}
+    </div>
   );
 }

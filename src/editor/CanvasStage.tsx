@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent } from 'react';
 import { Group, Image as KImage, Layer as KLayer, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
@@ -84,6 +84,9 @@ export function CanvasStage({ onChoosePhoto, onDropPhoto, layoutPreview }: Props
     }
     return undefined;
   }, [background, backgroundImage, bleed.w, bleed.h, doc, photoImages]);
+  useLayoutEffect(() => {
+    if (layoutPreview) stageRef.current?.draw();
+  }, [layoutPreview, backgroundBitmap]);
   const { x: viewX, w: viewWidth } = spreadViewBounds(spread, view);
   const singleSide = pageCount === 2 && view !== 'spread';
   const clipX = singleSide && view === 'right' ? viewX : bleed.x;

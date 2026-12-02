@@ -25,6 +25,7 @@ type Dict = Record<string, string>;
 
 const en: Dict = {
   'common.cancel': 'Cancel',
+  'common.done': 'Done',
   'common.save': 'Save',
   'common.delete': 'Delete',
   'common.clear': 'Clear',
@@ -124,7 +125,7 @@ const en: Dict = {
 
   'auto.title': 'Auto layout',
   'background.title': 'Page background',
-  'background.mode': 'Background type',
+  'background.mode': 'Background',
   'background.white': 'White',
   'background.transparent': 'Transparent',
   'background.image': 'Background image',
@@ -146,12 +147,14 @@ const en: Dict = {
   'auto.singleColumn': 'Single column',
   'auto.singleRow': 'Single row',
   'auto.gap': 'Photo spacing (mm)',
+  'auto.gapShort': 'Spacing',
   'auto.uniformity': 'Size uniformity',
   'auto.preferredPhoto': 'Give a photo more space',
   'auto.noPreferredPhoto': 'Equal priority',
   'auto.outlineText': 'Outline text',
   'auto.outlineSize': 'Text size',
   'auto.polygonShape': 'Editable polygon',
+  'auto.editPolygon': 'Edit polygon',
   'auto.vertex': 'Vertex {index}',
   'auto.addVertex': 'Add vertex',
   'auto.removeVertex': 'Remove selected vertex',
@@ -240,6 +243,7 @@ const en: Dict = {
 
 const zh: Dict = {
   'common.cancel': '取消',
+  'common.done': '完成',
   'common.save': '保存',
   'common.delete': '删除',
   'common.clear': '清空',
@@ -339,7 +343,7 @@ const zh: Dict = {
 
   'auto.title': '自动排版',
   'background.title': '页面背景',
-  'background.mode': '背景类型',
+  'background.mode': '背景',
   'background.white': '白色',
   'background.transparent': '透明',
   'background.image': '背景图片',
@@ -361,12 +365,14 @@ const zh: Dict = {
   'auto.singleColumn': '单列',
   'auto.singleRow': '单行',
   'auto.gap': '照片间距（毫米）',
+  'auto.gapShort': '间距',
   'auto.uniformity': '尺寸均匀度',
   'auto.preferredPhoto': '优先放大的照片',
   'auto.noPreferredPhoto': '同等优先',
   'auto.outlineText': '轮廓文字',
   'auto.outlineSize': '文字大小',
   'auto.polygonShape': '可编辑多边形',
+  'auto.editPolygon': '编辑多边形',
   'auto.vertex': '顶点 {index}',
   'auto.addVertex': '增加顶点',
   'auto.removeVertex': '删除选中顶点',
