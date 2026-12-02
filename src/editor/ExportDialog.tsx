@@ -73,7 +73,9 @@ export function ExportDialog({ open, onClose }: Props) {
         await saveBytes('splicing-album.pdf', bytes, 'application/pdf');
       } else {
         const images = checked.imagesBySpread.get(spread.id) ?? {};
-        const result = await exportDocument(doc, images, { dpi, colorMode, converter });
+        const result = await exportDocument(doc, images, {
+          dpi, colorMode, converter, backgroundImage: checked.backgroundsBySpread.get(spread.id),
+        });
         const name = `splicing-album-${doc.canvas.widthMM}x${doc.canvas.heightMM}.${result.ext}`;
         await saveBytes(name, result.bytes, result.mime);
       }

@@ -9,6 +9,7 @@ export interface ExportOptions {
   colorMode: 'cmyk' | 'rgb';
   /** Defaults to matrix separation. Supply an ICC converter to match a print condition. */
   converter?: ColorConverter;
+  backgroundImage?: HTMLImageElement;
 }
 
 export interface ExportResult {
@@ -34,7 +35,9 @@ export async function exportDocument(
   images: LoadedImages,
   opts: ExportOptions,
 ): Promise<ExportResult> {
-  const canvas = renderDocumentToCanvas(doc, images, opts.dpi);
+  const canvas = renderDocumentToCanvas(doc, images, opts.dpi, {
+    backgroundImage: opts.backgroundImage, paper: opts.colorMode === 'cmyk',
+  });
   const { width, height } = canvas;
   if (width > MAX_EXPORT_DIMENSION || height > MAX_EXPORT_DIMENSION) {
     throw new Error(

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { albumPages, parseAlbum, serializeAlbum, spreadViewBounds } from '@/data/album';
+import { albumPages, createSpread, parseAlbum, serializeAlbum, spreadViewBounds } from '@/data/album';
 import { createDocument, serializeDocument } from '@/data/document';
 import { builtInTemplates } from '@/data/template';
 import { selectActiveSpread, selectDocument, undo, redo, useEditorStore } from './editorStore';
@@ -15,6 +15,16 @@ beforeEach(() => {
 });
 
 describe('album editing', () => {
+  it('retains a background-only page when appending generated pages', () => {
+    editor().loadDocument({ ...doc(), background: { kind: 'transparent' } });
+    const first = active();
+    const generated = createSpread(createDocument());
+    editor().appendSpreads([generated], true);
+    expect(album().spreads).toEqual([first, generated]);
+    undo();
+    expect(album().spreads).toEqual([first]);
+  });
+
   it('adds, duplicates, moves and deletes pages as separate undoable edits', () => {
     const first = active().id;
     editor().addSpread(1);

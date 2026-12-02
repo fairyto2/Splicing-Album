@@ -35,10 +35,14 @@ export interface ProjectSnapshot<T> {
 }
 
 export function mapDocumentPhotoSources(doc: Document, map: (src: string) => string): Document {
-  return {
+  const mapped = {
     ...doc,
     layers: doc.layers.map((layer) => ({ ...layer, imageSrc: map(layer.imageSrc) })),
   };
+  if (doc.background?.kind === 'image') {
+    mapped.background = { ...doc.background, imageSrc: map(doc.background.imageSrc) };
+  }
+  return mapped;
 }
 
 export const documentProjectCodec: ProjectDocumentCodec<Document> = {

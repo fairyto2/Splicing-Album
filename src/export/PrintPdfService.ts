@@ -68,8 +68,9 @@ function embedSpread(
   images: LoadedImages,
   opts: PrintPdfOptions,
   colorSpace: ReturnType<typeof pdfColorSpace>,
+  backgroundImage?: HTMLImageElement,
 ): PDFRef {
-  const canvas = renderDocumentToCanvas(doc, images, opts.dpi);
+  const canvas = renderDocumentToCanvas(doc, images, opts.dpi, { backgroundImage, paper: true });
   try {
     const { width, height } = canvas;
     const context = canvas.getContext('2d');
@@ -117,7 +118,10 @@ export async function exportAlbumPdf(album: Album, preflight: PrintPreflight, op
   const pages = albumPages(album);
   if (!pages.length) throw new Error('The album has no pages');
   const missing = preflight.findings.find((finding) => finding.kind === 'missing');
-  if (missing) throw new PrintPdfPageError(missing.pageNumbers, missing.layerName);
+  if (missing) {
+    const name = missing.layerId === undefined && !missing.layerName ? 'Page background' : missing.layerName;
+    throw new PrintPdfPageError(missing.pageNumbers, name);
+  }
   if (preflight.findings.length && !opts.acceptWarnings) throw new Error('Review all print findings before exporting');
 
   const pdf = await PDFDocument.create();
@@ -128,7 +132,8 @@ export async function exportAlbumPdf(album: Album, preflight: PrintPreflight, op
     try {
       const images = preflight.imagesBySpread.get(spread.id);
       if (!images) throw new Error('This spread has not passed the print check');
-      const image = embedSpread(pdf, spread.document, images, opts, colorSpace);
+      const image = embedSpread(pdf, spread.document, images, opts, colorSpace,
+        preflight.backgroundsBySpread.get(spread.id));
       for (const page of spreadPages) appendPage(pdf, page, image);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);

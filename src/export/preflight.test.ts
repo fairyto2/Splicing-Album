@@ -48,6 +48,18 @@ describe('print preflight', () => {
     expect(result.findings).toEqual([]);
   });
 
+  it('reports an unreadable page background on both pages of its spread', async () => {
+    const double = createSpread({
+      ...createDocument(canvas),
+      background: { kind: 'image', imageSrc: 'data:image/png,invalid', blurMM: 3, name: 'background.png' },
+    }, 2);
+    const result = await preflightAlbum({ ...createAlbum(), spreads: [double] }, { minimumPpi: 300 });
+    expect(result.findings).toEqual([{
+      kind: 'missing', spreadId: double.id, pageNumbers: [1, 2], layerName: 'background.png',
+    }]);
+    expect(result.backgroundsBySpread.has(double.id)).toBe(false);
+  });
+
   it('treats editable title slots as text during print checks', async () => {
     const album = createAlbum({
       ...doc,

@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "fflate": "^0.8.3",
+    "glur": "2.0.0",
     "konva": "^10.3.0",
     "lcms-wasm": "1.0.5",
     "pdf-lib": "1.17.1",

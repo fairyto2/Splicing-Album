@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 
 /**
  * Global cache of decoded HTMLImageElements keyed by source (object URL / data
@@ -37,6 +37,10 @@ export function getCachedImage(src: string): HTMLImageElement | undefined {
   return undefined;
 }
 
+export function discardCachedImage(src: string): void {
+  cache.delete(src);
+}
+
 export function useUnreadableImage(src: string): boolean {
   useImage(src);
   const img = cache.get(src);
@@ -46,17 +50,37 @@ export function useUnreadableImage(src: string): boolean {
 /** React hook: returns the decoded image for `src`, or undefined until loaded. */
 export function useImage(src: string): HTMLImageElement | undefined {
   const [, force] = useReducer((x: number) => x + 1, 0);
-  useEffect(() => {
-    if (!src) return;
-    load(src);
-    const set = listeners.get(src) ?? new Set();
-    set.add(force);
-    listeners.set(src, set);
-    return () => {
-      set.delete(force);
-    };
-  }, [src, force]);
+  useEffect(() => src ? subscribeImage(src, force) : undefined, [src, force]);
   return getCachedImage(src);
+}
+
+function subscribeImage(src: string, onChange: () => void): () => void {
+  const set = listeners.get(src) ?? new Set<() => void>();
+  set.add(onChange);
+  listeners.set(src, set);
+  load(src);
+  return () => {
+    set.delete(onChange);
+    if (!set.size && listeners.get(src) === set) listeners.delete(src);
+  };
+}
+
+export function useImages(sources: readonly string[]): ReadonlyMap<string, HTMLImageElement> {
+  const [revision, update] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => {
+    const stop = sources.map((src) => subscribeImage(src, update));
+    // Include any image that finished loading between rendering and subscribing.
+    if (sources.some(getCachedImage)) update();
+    return () => stop.forEach((unsubscribe) => unsubscribe());
+  }, [sources, update]);
+  return useMemo(() => {
+    const decoded = new Map<string, HTMLImageElement>();
+    for (const src of sources) {
+      const image = getCachedImage(src);
+      if (image) decoded.set(src, image);
+    }
+    return decoded;
+  }, [sources, revision]);
 }
 
 /** Snapshot of all currently-decoded images, keyed by source. */

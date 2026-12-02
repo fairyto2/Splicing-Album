@@ -34,9 +34,9 @@ describe('t() — standalone translator', () => {
   });
 
   it('interpolates {placeholder} variables', () => {
-    expect(t('library.dragHint', { w: 1920, h: 1080 })).toBe('1920×1080 — drag to a slot');
+    expect(t('library.dragHint', { w: 1920, h: 1080 })).toBe('1920×1080 — drag onto the canvas');
     setLang('zh');
-    expect(t('library.dragHint', { w: 800, h: 600 })).toBe('800×600 — 拖到框位');
+    expect(t('library.dragHint', { w: 800, h: 600 })).toBe('800×600 — 拖到画布');
   });
 
   it('handles multiple placeholders', () => {
