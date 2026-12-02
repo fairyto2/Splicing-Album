@@ -9,7 +9,7 @@ type BackgroundMode = 'white' | PageBackground['kind'];
 export function useAutoLayoutBackground() {
   const [mode, setMode] = useState<BackgroundMode>('white');
   const [photo, setPhoto] = useState<{ src: string; name: string }>();
-  const [blurMM, setBlurMM] = useState(0);
+  const [blurMM, setBlurMM] = useState(5);
   const [busy, setBusy] = useState(false);
   const [invalidFile, setInvalidFile] = useState(false);
   const draftSource = useRef<string | undefined>(undefined);
@@ -42,7 +42,8 @@ export function useAutoLayoutBackground() {
 
   const background = useMemo<PageBackground | undefined>(() => {
     if (mode === 'transparent') return { kind: 'transparent' };
-    if (mode === 'image' && photo) return { kind: 'image', imageSrc: photo.src, name: photo.name, blurMM };
+    if (mode === 'photo-fill') return { kind: 'photo-fill', blurMM };
+    if (mode === 'image' && photo) return { kind: 'image', imageSrc: photo.src, name: photo.name, blurMM: 0 };
   }, [mode, photo, blurMM]);
 
   return {
@@ -72,29 +73,30 @@ export function AutoLayoutBackground({ options }: { options: ReturnType<typeof u
             <option value="white">{t('background.white')}</option>
             <option value="transparent">{t('background.transparent')}</option>
             <option value="image">{t('background.image')}</option>
+            <option value="photo-fill">{t('background.photoFill')}</option>
           </select>
         </label>
         {options.mode === 'image' && (
-          <>
-            <div className="auto-background-file">
-              <button type="button" disabled={options.busy} onClick={() => input.current?.click()}>
-                {t(options.photo ? 'background.replace' : 'background.add')}
-              </button>
-              <input ref={input} type="file" accept="image/*" hidden disabled={options.busy} onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (file) void options.upload(file);
-              }} />
-              {options.photo && <span title={options.photo.name}>{options.photo.name}</span>}
-              {options.busy && <span role="status">{t('background.reading')}</span>}
-            </div>
-            <label>
-              {t('background.blur')} <output>{options.blurMM} mm</output>
-              <input type="range" min={0} max={MAX_BACKGROUND_BLUR_MM} step={0.5}
-                aria-label={t('background.blur')} disabled={!options.photo || options.busy}
-                value={options.blurMM} onChange={(event) => options.changeBlur(event.currentTarget.valueAsNumber)} />
-            </label>
-          </>
+          <div className="auto-background-file">
+            <button type="button" disabled={options.busy} onClick={() => input.current?.click()}>
+              {t(options.photo ? 'background.replace' : 'background.add')}
+            </button>
+            <input ref={input} type="file" accept="image/*" hidden disabled={options.busy} onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void options.upload(file);
+            }} />
+            {options.photo && <span title={options.photo.name}>{options.photo.name}</span>}
+            {options.busy && <span role="status">{t('background.reading')}</span>}
+          </div>
+        )}
+        {options.mode === 'photo-fill' && (
+          <label>
+            {t('background.blur')} <output>{options.blurMM} mm</output>
+            <input type="range" min={0} max={MAX_BACKGROUND_BLUR_MM} step={0.5}
+              aria-label={t('background.blur')}
+              value={options.blurMM} onChange={(event) => options.changeBlur(event.currentTarget.valueAsNumber)} />
+          </label>
         )}
       </div>
       {options.mode === 'image' && options.invalidFile && (

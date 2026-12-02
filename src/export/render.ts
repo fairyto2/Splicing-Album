@@ -1,10 +1,10 @@
-import type { Document, Layer } from '@/data/types';
+import type { Document } from '@/data/types';
 import { canvasExportSize } from '@/data/geometry';
-import { drawText } from '@/lib/drawText';
 import { printBounds } from '@/data/printGeometry';
-import { drawBackgroundCover, rasterizePageBackground } from '@/lib/pageBackground';
+import { drawDocumentLayer, type LayerImage } from '@/lib/drawDocumentLayer';
+import { drawBackgroundCover, rasterizePageBackground, rasterizePhotoFillBackground } from '@/lib/pageBackground';
 
-export type LayerImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+export type { LayerImage } from '@/lib/drawDocumentLayer';
 
 /** Map of layerId → decoded image. Layers with no image (empty slots) are absent. */
 export type LoadedImages = Record<string, LayerImage>;
@@ -52,70 +52,29 @@ export function renderDocumentToCanvas(
   const scaleX = outW / output.w;
   const scaleY = outH / output.h;
   ctx.setTransform(scaleX, 0, 0, scaleY, -output.x * scaleX, -output.y * scaleY);
+  let bitmap: HTMLCanvasElement | undefined;
   if (doc.background?.kind === 'image') {
     const image = options.backgroundImage;
     if (!image && !options.preview) throw new Error('Missing or unreadable page background image');
     if (image) {
       if (doc.background.blurMM > 0) {
-        const bitmap = rasterizePageBackground(image, doc.canvas, doc.background.blurMM, Math.max(scaleX, scaleY));
-        ctx.drawImage(bitmap, bleed.x, bleed.y, bleed.w, bleed.h);
-        bitmap.width = 0;
-        bitmap.height = 0;
+        bitmap = rasterizePageBackground(image, doc.canvas, doc.background.blurMM, Math.max(scaleX, scaleY));
       } else {
         drawBackgroundCover(ctx, image, bleed);
       }
     }
+  } else if (doc.background?.kind === 'photo-fill') {
+    bitmap = rasterizePhotoFillBackground(doc, images);
+  }
+  if (bitmap) {
+    ctx.drawImage(bitmap, bleed.x, bleed.y, bleed.w, bleed.h);
+    bitmap.width = 0;
+    bitmap.height = 0;
   }
 
   const layers = [...doc.layers].sort((a, b) => a.zIndex - b.zIndex);
   for (const layer of layers) {
-    drawLayer(ctx, layer, images[layer.id], doc.canvas.dpi, options.preview === true);
+    drawDocumentLayer(ctx, layer, images[layer.id], doc.canvas.dpi, options.preview === true);
   }
   return canvas;
-}
-
-function drawLayer(
-  ctx: CanvasRenderingContext2D,
-  layer: Layer,
-  img: LayerImage | undefined,
-  designDpi: number,
-  preview: boolean,
-): void {
-  if (!layer.text && (!img || layer.imageW <= 0 || layer.imageH <= 0) && !preview) {
-    if (layer.imageSrc) throw new Error(`Missing or unreadable image in ${layer.name}`);
-    return;
-  }
-  ctx.save();
-  ctx.globalAlpha = layer.opacity;
-
-  const { x, y, w: fw, h: fh } = layer.frame;
-  const cx = x + fw / 2;
-  const cy = y + fh / 2;
-
-  // Rotate around the frame centre, then translate so the frame's top-left is at origin.
-  ctx.translate(cx, cy);
-  ctx.rotate((layer.rotation * Math.PI) / 180);
-  ctx.translate(-fw / 2, -fh / 2);
-
-  // Clip to the frame rectangle (the mask) in local coords — this guarantees
-  // the visible pixels are exactly image ∩ frame.
-  ctx.beginPath();
-  ctx.rect(0, 0, fw, fh);
-  ctx.clip();
-
-  if (layer.text) {
-    drawText(ctx, layer.text, layer.frame, designDpi);
-  } else if (img && layer.imageW > 0) {
-    const dw = layer.imageW * layer.placement.scale;
-    const dh = layer.imageH * layer.placement.scale;
-    const dx = layer.placement.x;
-    const dy = layer.placement.y;
-    ctx.drawImage(img, dx, dy, dw, dh);
-  } else {
-    // Empty template slot → light grey placeholder.
-    ctx.fillStyle = '#d9d9d9';
-    ctx.fillRect(0, 0, fw, fh);
-  }
-
-  ctx.restore();
 }

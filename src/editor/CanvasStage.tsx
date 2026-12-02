@@ -8,8 +8,8 @@ import type { Layer as LayerT } from '@/data/types';
 import { spreadViewBounds } from '@/data/album';
 import { toFrameLocal, zoomPlacement, type Point } from '@/data/geometry';
 import { printBounds } from '@/data/printGeometry';
-import { useImage } from '@/lib/imageCache';
-import { rasterizePageBackground } from '@/lib/pageBackground';
+import { useImage, useImages } from '@/lib/imageCache';
+import { rasterizePageBackground, rasterizePhotoFillBackground } from '@/lib/pageBackground';
 import { PhotoLayer } from './PhotoLayer';
 import { usePhotoReframe } from './usePhotoReframe';
 import { TextLayer } from './TextLayer';
@@ -57,11 +57,26 @@ export function CanvasStage({ onChoosePhoto }: Props) {
   const { background } = doc;
   const transparent = background?.kind === 'transparent';
   const backgroundImage = useImage(background?.kind === 'image' ? background.imageSrc : '');
+  const photoSources = useMemo(() => background?.kind === 'photo-fill'
+    ? Array.from(new Set(doc.layers.filter((layer) => !layer.text && layer.imageSrc).map((layer) => layer.imageSrc)))
+    : [], [background?.kind, doc.layers]);
+  const photoImages = useImages(photoSources);
   const backgroundBitmap = useMemo(() => {
-    if (!backgroundImage || background?.kind !== 'image' || bleed.w <= 0 || bleed.h <= 0) return undefined;
-    return rasterizePageBackground(backgroundImage, doc.canvas, background.blurMM,
-      Math.min(1, 1600 / Math.max(bleed.w, bleed.h)));
-  }, [background, backgroundImage, bleed.w, bleed.h, doc.canvas]);
+    if (bleed.w <= 0 || bleed.h <= 0) return undefined;
+    if (background?.kind === 'image' && backgroundImage) {
+      return rasterizePageBackground(backgroundImage, doc.canvas, background.blurMM,
+        Math.min(1, 1600 / Math.max(bleed.w, bleed.h)));
+    }
+    if (background?.kind === 'photo-fill') {
+      const images: Record<string, HTMLImageElement> = {};
+      for (const layer of doc.layers) {
+        const image = photoImages.get(layer.imageSrc);
+        if (image) images[layer.id] = image;
+      }
+      return rasterizePhotoFillBackground(doc, images);
+    }
+    return undefined;
+  }, [background, backgroundImage, bleed.w, bleed.h, doc, photoImages]);
   const { x: viewX, w: viewWidth } = spreadViewBounds(spread, view);
   const singleSide = pageCount === 2 && view !== 'spread';
   const clipX = singleSide && view === 'right' ? viewX : bleed.x;

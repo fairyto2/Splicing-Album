@@ -28,10 +28,11 @@ export function parseDocument(json: string): Document {
 
 function isPageBackground(value: unknown): value is PageBackground {
   if (!value || typeof value !== 'object' || !('kind' in value)) return false;
-  return value.kind === 'transparent' || (value.kind === 'image'
+  if (value.kind === 'transparent') return true;
+  if (!('blurMM' in value) || typeof value.blurMM !== 'number'
+    || !Number.isFinite(value.blurMM) || value.blurMM < 0 || value.blurMM > MAX_BACKGROUND_BLUR_MM) return false;
+  return value.kind === 'photo-fill' || (value.kind === 'image'
     && 'imageSrc' in value && typeof value.imageSrc === 'string' && value.imageSrc.length > 0
-    && 'blurMM' in value && typeof value.blurMM === 'number'
-    && Number.isFinite(value.blurMM) && value.blurMM >= 0 && value.blurMM <= MAX_BACKGROUND_BLUR_MM
     && (!('name' in value) || value.name === undefined || typeof value.name === 'string'));
 }
 

@@ -65,7 +65,7 @@ describe('portable project files', () => {
     expect(isMissingProjectPhoto(source)).toBe(true);
   });
 
-  it('stores a background image once across pages and restores its bytes, blur and transparency settings', async () => {
+  it('stores a background image once across pages and restores its bytes and page background settings', async () => {
     const data = await readFile(new URL('../../android/app/src/main/res/drawable-port-hdpi/splash.png', import.meta.url));
     const src = registerProjectPhoto(new Blob([data], { type: 'image/png' }));
     const background = { kind: 'image', imageSrc: src, blurMM: 7.5, name: 'splash.png' } as const;
@@ -73,6 +73,8 @@ describe('portable project files', () => {
     const album = createAlbum(first);
     album.spreads.push(createSpread({ ...first }), createSpread({
       ...createDocument(), background: { kind: 'transparent' },
+    }), createSpread({
+      ...createDocument(), layers: [photoLayer(src)], background: { kind: 'photo-fill', blurMM: 5 },
     }));
     const project = { document: album, library: [] };
     expect(snapshotProject(project, albumProjectCodec).manifest.assets).toHaveLength(1);
@@ -80,13 +82,15 @@ describe('portable project files', () => {
     const archive = await encodeProjectFile(project, albumProjectCodec);
     releaseProjectPhoto(src);
     const restored = await decodeProjectFile(new File([new Uint8Array(archive)], PROJECT_FILE_NAME), albumProjectCodec);
-    const [cover, second, clear] = restored.document.spreads;
+    const [cover, second, clear, filled] = restored.document.spreads;
     const reloaded = cover.document.background;
     if (reloaded?.kind !== 'image') throw new Error('The page background was not restored');
     expect(reloaded).toEqual({ ...background, imageSrc: reloaded.imageSrc });
     expect(reloaded.imageSrc).not.toBe(src);
     expect(second.document.background).toEqual(reloaded);
     expect(clear.document.background).toEqual({ kind: 'transparent' });
+    expect(filled.document.background).toEqual({ kind: 'photo-fill', blurMM: 5 });
+    expect(filled.document.layers[0].imageSrc).toBe(reloaded.imageSrc);
     expect(new Uint8Array(await getProjectPhoto(reloaded.imageSrc)!.file.arrayBuffer())).toEqual(new Uint8Array(data));
     releaseProjectPhoto(reloaded.imageSrc);
   });
