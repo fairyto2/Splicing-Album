@@ -3,10 +3,11 @@ import type { Document } from '@/data/types';
 import { decodeImage } from '@/lib/imageCache';
 import { renderDocumentToCanvas, type LoadedImages } from '@/export/render';
 
-export function SpreadThumbnail({ doc }: { doc: Document }) {
+export function SpreadThumbnail({ doc, large = false }: { doc: Document; large?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { widthMM, heightMM } = doc.canvas;
   const aspect = widthMM / heightMM;
+  const resolution = large ? 380 : 160;
 
   useEffect(() => {
     const target = ref.current;
@@ -22,7 +23,7 @@ export function SpreadThumbnail({ doc }: { doc: Document }) {
       for (const [index, image] of loaded.entries()) {
         if (image.status === 'fulfilled') images[photos[index].id] = image.value;
       }
-      const dpi = (25.4 * 160) / Math.max(widthMM, heightMM);
+      const dpi = (25.4 * resolution) / Math.max(widthMM, heightMM);
       const thumbnail = renderDocumentToCanvas(
         { ...doc, canvas: { ...doc.canvas, bleedMM: 0 } }, images, dpi, { preview: true },
       );
@@ -41,9 +42,9 @@ export function SpreadThumbnail({ doc }: { doc: Document }) {
       active = false;
       observer.disconnect();
     };
-  }, [doc, aspect, widthMM, heightMM]);
+  }, [doc, aspect, widthMM, heightMM, resolution]);
 
-  const width = Math.min(88, 43 * aspect);
+  const width = Math.min(large ? 224 : 88, (large ? 140 : 43) * aspect);
   const height = width / aspect;
   return <canvas ref={ref} className="spread-thumbnail" style={{ width, height }} aria-hidden="true" />;
 }

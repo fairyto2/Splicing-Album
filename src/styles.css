@@ -253,6 +253,83 @@ input.num {
   padding: 3px 5px;
 }
 
+.auto-arrangement-fields,
+.auto-polygon-editor {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.auto-arrangement-fields textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
+
+.auto-layout .auto-repeat {
+  flex-direction: row;
+  align-items: center;
+}
+
+.auto-polygon-shape {
+  position: relative;
+  margin: 12px auto;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.auto-polygon-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+button.auto-vertex {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel);
+  touch-action: none;
+  cursor: grab;
+}
+
+button.auto-vertex[aria-pressed='true'] {
+  z-index: 1;
+  background: var(--accent);
+}
+
+.auto-polygon-editor .auto-layout-buttons,
+.auto-preview-header {
+  flex-wrap: wrap;
+}
+
+.auto-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auto-preview-header h3,
+.auto-layout-error {
+  margin: 0;
+}
+
+.auto-layout-error {
+  color: var(--danger);
+}
+
 .auto-page-previews {
   display: flex;
   overflow-x: auto;

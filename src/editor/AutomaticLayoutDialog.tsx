@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { planAlbumLayout, type PlannedPage } from '@/data/automaticLayout';
+import { photoArrangementArea, planPhotoArrangement, type ArrangementRegion } from '@/data/photoArrangement';
 import { builtInTemplates } from '@/data/template';
 import { useT } from '@/i18n';
-import { useEditorStore } from '@/state/editorStore';
+import { createShapeMask } from '@/lib/photoLayoutMask';
+import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
+import { defaultArrangementSettings, PhotoArrangementFields, type ArrangementMode } from './PhotoArrangementFields';
 import { SpreadThumbnail } from './SpreadThumbnail';
 
 interface Props {
@@ -10,25 +13,53 @@ interface Props {
 }
 
 const builtIn = builtInTemplates();
+type LayoutMode = 'template' | ArrangementMode;
+const modes: LayoutMode[] = ['template', 'rectangle', 'text', 'polygon'];
 
 export function AutomaticLayoutDialog({ onClose }: Props) {
   const library = useEditorStore((s) => s.library);
   const custom = useEditorStore((s) => s.userTemplates);
   const appendSpreads = useEditorStore((s) => s.appendSpreads);
+  const spread = useEditorStore(selectActiveSpread);
+  const view = useEditorStore((s) => s.spreadView);
   const { t } = useT();
   const templates = useMemo(() => [...builtIn, ...custom], [custom]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [selectedTemplates, setTemplates] = useState(() => new Set(templates.map((_, index) => index)));
-  const [maximum, setMaximum] = useState(3);
+  const [mode, setMode] = useState<LayoutMode>('template');
+  const [limits, setLimits] = useState<Record<LayoutMode, number>>({
+    template: 3, rectangle: 6, text: 36, polygon: 36,
+  });
+  const [settings, setSettings] = useState(defaultArrangementSettings);
   const [plan, setPlan] = useState<PlannedPage[] | null>(null);
+  const [variation, setVariation] = useState(0);
+  const [error, setError] = useState('');
+  const maximum = limits[mode];
   const libraryById = new Map(library.map((item) => [item.id, item]));
   const selected = photos.map((id) => libraryById.get(id)).filter((photo) => photo !== undefined);
   const eligible = templates.filter((template, index) => selectedTemplates.has(index) &&
     template.slots.length > 0 && template.slots.length <= maximum);
 
+  const canvas = { ...spread.document.canvas, widthMM: spread.document.canvas.widthMM / spread.pageCount };
+  if (spread.pageCount === 2 && view !== 'spread') canvas.bindingEdge = view === 'left' ? 'right' : 'left';
+  const area = photoArrangementArea(canvas);
+  const validMaximum = Number.isSafeInteger(maximum) && maximum >= 1;
+  const canPreview = selected.length > 0 && validMaximum && (mode === 'template'
+    ? eligible.length > 0
+    : Number.isFinite(settings.gapMM) && settings.gapMM >= 0 && (mode !== 'text' || !!settings.text.trim()));
+  const canVary = mode !== 'template' && (mode === 'rectangle'
+    ? Math.min(maximum, selected.length) > 1 && (settings.order === 'automatic' || settings.order === 'ordered')
+    : selected.length > 1 || settings.repeat);
+
+  const clearPreview = () => {
+    setPlan(null);
+    setError('');
+    setVariation(0);
+  };
+
   const updatePhotos = (ids: string[]) => {
     setPhotos(ids);
-    setPlan(null);
+    clearPreview();
   };
   const movePhoto = (index: number, target: number) => {
     const order = [...photos];
@@ -36,18 +67,65 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
     updatePhotos(order);
   };
 
+  const preview = (nextVariation = 0) => {
+    if (mode === 'template') {
+      setPlan(planAlbumLayout(selected, eligible, maximum));
+      return;
+    }
+    setError('');
+    if (!area) {
+      setError(t('auto.invalidPage'));
+      return;
+    }
+    let region: ArrangementRegion;
+    if (mode === 'rectangle') {
+      region = { kind: 'rectangle', order: settings.order, uniformity: settings.uniformity / 100 };
+    } else {
+      const mask = createShapeMask(area, mode === 'text'
+        ? { kind: 'text', text: settings.text, size: settings.textSize }
+        : { kind: 'polygon', points: settings.points });
+      if (!mask) {
+        setError(t(mode === 'text' ? 'auto.invalidText' : 'auto.invalidPolygon'));
+        return;
+      }
+      region = { kind: 'shape', mask, repeat: settings.repeat };
+    }
+    const next = planPhotoArrangement(selected, {
+      canvas, maximumPerPage: maximum, region, gapMM: settings.gapMM,
+      preferredPhoto: settings.preferredPhoto, variation: nextVariation,
+    });
+    if (!next?.length) {
+      setError(t(nextVariation ? 'auto.noAlternative' : 'auto.noSpace'));
+      setVariation(nextVariation);
+      return;
+    }
+    setPlan(next);
+    setVariation(nextVariation);
+  };
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <section className="modal auto-layout" role="dialog" aria-modal="true"
         aria-label={t('auto.title')} onClick={(event) => event.stopPropagation()}>
         <h2>{t('auto.title')}</h2>
-        <label>
-          {t('auto.maximum')}
-          <input type="number" min={1} value={maximum} onChange={(e) => {
-            setMaximum(Number(e.target.value));
-            setPlan(null);
-          }} />
-        </label>
+        <div className="auto-layout-options">
+          <label>
+            {t('auto.mode')}
+            <select value={mode} onChange={(e) => {
+              setMode(e.currentTarget.value as LayoutMode);
+              clearPreview();
+            }}>
+              {modes.map((choice) => <option key={choice} value={choice}>{t(`auto.${choice}Mode`)}</option>)}
+            </select>
+          </label>
+          <label>
+            {t('auto.maximum')}
+            <input type="number" min={1} value={Number.isFinite(maximum) ? maximum : ''} onChange={(e) => {
+              setLimits({ ...limits, [mode]: e.currentTarget.valueAsNumber });
+              clearPreview();
+            }} />
+          </label>
+        </div>
         <div className="auto-layout-options">
           <fieldset>
             <legend>{t('auto.photos')}</legend>
@@ -80,7 +158,7 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
               })}
             </div>
           </fieldset>
-          <fieldset>
+          {mode === 'template' ? <fieldset>
             <legend>{t('auto.templates')}</legend>
             <div className="auto-layout-list">
               {templates.map((template, index) => (
@@ -90,24 +168,35 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
                     if (e.target.checked) next.add(index);
                     else next.delete(index);
                     setTemplates(next);
-                    setPlan(null);
+                    clearPreview();
                   }} />
                   <span>{t('auto.template', { name: template.name, count: template.slots.length })}</span>
                 </label>
               ))}
             </div>
             {eligible.length === 0 && <p className="hint">{t('auto.noTemplates')}</p>}
-          </fieldset>
+          </fieldset> : (
+            <PhotoArrangementFields mode={mode} photos={selected} settings={settings}
+              aspect={area ? area.w / area.h : canvas.widthMM / canvas.heightMM}
+              onChange={(next) => {
+                setSettings(next);
+                clearPreview();
+              }} />
+          )}
         </div>
+        {error && <p className="auto-layout-error" role="alert">{error}</p>}
         {plan && (
           <>
-            <h3>{t('auto.previewCount', { count: plan.length })}</h3>
+            <div className="auto-preview-header">
+              <h3>{t('auto.previewCount', { count: plan.length })}</h3>
+              {canVary && <button onClick={() => preview(variation + 1)}>{t('auto.another')}</button>}
+            </div>
             <ol className="auto-page-previews">
               {plan.map(({ spread, photos: pagePhotos }, index) => (
                 <li key={spread.id}>
-                  <SpreadThumbnail doc={spread.document} />
+                  <SpreadThumbnail doc={spread.document} large={mode !== 'template'} />
                   <span>{t('auto.pagePhotos', { page: index + 1, count: pagePhotos.length })}</span>
-                  <small>{pagePhotos.map((photo) => photo.name ?? t('auto.photo', {
+                  <small>{[...new Set(pagePhotos)].map((photo) => photo.name ?? t('auto.photo', {
                     index: selected.indexOf(photo) + 1,
                   })).join(', ')}</small>
                 </li>
@@ -117,8 +206,7 @@ export function AutomaticLayoutDialog({ onClose }: Props) {
         )}
         <div className="modal-actions">
           <button onClick={onClose}>{t('common.cancel')}</button>
-          <button disabled={!selected.length || !eligible.length || !Number.isInteger(maximum)}
-            onClick={() => setPlan(planAlbumLayout(selected, eligible, maximum))}>
+          <button disabled={!canPreview} onClick={() => preview()}>
             {t('auto.preview')}
           </button>
           <button className="primary" disabled={!plan?.length} onClick={() => {
