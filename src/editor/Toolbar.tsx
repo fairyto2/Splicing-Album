@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { selectActiveSpread, useEditorStore, undo, redo, useHistory } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import type { Lang } from '@/i18n';
@@ -8,10 +8,15 @@ import { openJsonText, saveBytes } from '@/platform';
 import { fileToImageInfo } from './imageUtils';
 import { ExportDialog } from './ExportDialog';
 import { SaveTemplateDialog } from './SaveTemplateDialog';
-import { useIsMobile } from '@/lib/useMediaQuery';
 import { ProjectControls } from './ProjectControls';
 
-export function Toolbar() {
+interface Props {
+  isMobile: boolean;
+  onToggleLayout(): void;
+  layoutTools?: ReactNode;
+}
+
+export function Toolbar({ isMobile, onToggleLayout, layoutTools }: Props) {
   const spread = useEditorStore(selectActiveSpread);
   const spreadView = useEditorStore((s) => s.spreadView);
   const doc = spread.document;
@@ -23,6 +28,7 @@ export function Toolbar() {
   const newTemplate = useEditorStore((s) => s.newTemplate);
   const addSlot = useEditorStore((s) => s.addSlot);
   const userTemplates = useEditorStore((s) => s.userTemplates);
+  const hasPhotos = useEditorStore((s) => s.library.length > 0);
   const { canUndo, canRedo } = useHistory();
   const { t, lang, setLang } = useT();
 
@@ -58,8 +64,18 @@ export function Toolbar() {
     }
   };
 
-  const isMobile = useIsMobile();
   const [more, setMore] = useState(false);
+  const layoutOpen = Boolean(layoutTools);
+  const layoutToggle = (
+    <button type="button" className={layoutOpen ? 'primary' : ''}
+      disabled={!layoutOpen && !hasPhotos} aria-expanded={layoutOpen} aria-controls="automatic-layout"
+      onClick={() => {
+        setMore(false);
+        onToggleLayout();
+      }}>
+      {t('auto.title')}
+    </button>
+  );
 
   const photoInputEl = (
     <input
@@ -194,17 +210,19 @@ export function Toolbar() {
       <header className="toolbar mobile-toolbar">
         <div className="mobile-bar">
           <span className="brand">{t('brand')}</span>
-          <button className="primary" onClick={() => photoInput.current?.click()}>
+          <button className="primary" disabled={layoutOpen} onClick={() => photoInput.current?.click()}>
             {t('toolbar.addPhoto')}
           </button>
           {photoInputEl}
+          {layoutToggle}
           <div className="group right">
-            <button className="primary" onClick={() => setShowExport(true)}>
+            <button className="primary" disabled={layoutOpen} onClick={() => setShowExport(true)}>
               {t('toolbar.export')}
             </button>
             <button
               className={more ? 'primary' : ''}
               aria-label="More"
+              disabled={layoutOpen}
               onClick={() => setMore((v) => !v)}
             >
               ⋯
@@ -212,7 +230,7 @@ export function Toolbar() {
           </div>
         </div>
 
-        {more && (
+        {more && !layoutOpen && (
           <>
             <div className="more-backdrop" onClick={() => setMore(false)} />
             <div className="more-sheet">
@@ -224,6 +242,7 @@ export function Toolbar() {
           </>
         )}
 
+        {layoutTools}
         {dialogs}
       </header>
     );
@@ -234,23 +253,25 @@ export function Toolbar() {
       <div className="brand">{t('brand')}</div>
 
       <div className="group">
-        <button className="primary" onClick={() => photoInput.current?.click()}>
+        <button className="primary" disabled={layoutOpen} onClick={() => photoInput.current?.click()}>
           {t('toolbar.addPhoto')}
         </button>
         {photoInputEl}
+        {layoutToggle}
       </div>
 
-      {templateGroup}
-      {canvasGroup}
-      {historyGroup}
+      {!layoutOpen && templateGroup}
+      {!layoutOpen && canvasGroup}
+      {!layoutOpen && historyGroup}
 
       <div className="group right">
         {langSelect}
-        <button className="primary" onClick={() => setShowExport(true)}>
+        <button className="primary" disabled={layoutOpen} onClick={() => setShowExport(true)}>
           {t('toolbar.export')}
         </button>
       </div>
 
+      {layoutTools}
       {dialogs}
     </header>
   );

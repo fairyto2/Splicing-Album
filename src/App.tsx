@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { AlbumPages } from './editor/AlbumPages';
+import { AutomaticLayoutPreviews, AutomaticLayoutTools } from './editor/AutomaticLayoutTools';
 import { Toolbar } from './editor/Toolbar';
 import { CanvasStage } from './editor/CanvasStage';
 import { LayerPanel } from './editor/LayerPanel';
@@ -10,6 +11,7 @@ import { useT } from './i18n';
 import { useProjectDraft } from './state/useProjectDraft';
 import type { LibraryImage } from './data/types';
 import { selectActiveSpread, useEditorStore } from './state/editorStore';
+import { useAutomaticLayout } from './editor/useAutomaticLayout';
 
 interface PhotoTarget {
   spreadId: string;
@@ -34,32 +36,19 @@ export function App() {
     </div>
   );
 
-  if (!isMobile) {
-    return (
-      <div className="app">
-        <Toolbar />
-        {projectStatus}
-        <div className="workspace">
-          <LibraryPanel />
-          <CanvasStage />
-          <LayerPanel />
-        </div>
-        <AlbumPages />
-      </div>
-    );
-  }
-
-  return <MobileApp projectStatus={projectStatus} />;
+  return <Editor projectStatus={projectStatus} isMobile={isMobile} />;
 }
 
-/** Mobile: canvas fills the screen; Library/Layers open as slide-in drawers. */
-function MobileApp({ projectStatus }: { projectStatus: ReactNode }) {
+function Editor({ projectStatus, isMobile }: { projectStatus: ReactNode; isMobile: boolean }) {
   const { t } = useT();
   const [drawer, setDrawer] = useState<Drawer>(null);
+  const layout = useAutomaticLayout();
+  const layoutOpen = layout.draft !== null;
+  const preview = layoutOpen ? layout.previews[layout.index]?.spread ?? null : undefined;
 
   const openLibrary = (layerId: string | null = useEditorStore.getState().selectedLayerId) => {
     const spread = selectActiveSpread(useEditorStore.getState());
-    const target = layerId && spread.document.frameLocked && spread.document.layers.some((layer) => layer.id === layerId && !layer.text)
+    const target = !layoutOpen && layerId && spread.document.frameLocked && spread.document.layers.some((layer) => layer.id === layerId && !layer.text)
       ? { spreadId: spread.id, layerId }
       : undefined;
     setDrawer({ panel: 'library', target });
@@ -79,15 +68,20 @@ function MobileApp({ projectStatus }: { projectStatus: ReactNode }) {
   };
 
   return (
-    <div className="app mobile">
-      <Toolbar />
+    <div className={isMobile ? 'app mobile' : 'app'}>
+      <Toolbar isMobile={isMobile} onToggleLayout={() => {
+        setDrawer(null);
+        layout.toggle();
+      }} layoutTools={layoutOpen ? <AutomaticLayoutTools layout={layout} /> : undefined} />
       {projectStatus}
-      <div className="workspace mobile">
-        <CanvasStage onChoosePhoto={openLibrary} />
+      <div className="workspace">
+        {!isMobile && <LibraryPanel />}
+        <CanvasStage layoutPreview={preview} onChoosePhoto={isMobile ? openLibrary : undefined} />
+        {!isMobile && !layoutOpen && <LayerPanel />}
       </div>
-      <AlbumPages />
+      {layoutOpen ? <AutomaticLayoutPreviews layout={layout} /> : <AlbumPages />}
 
-      <nav className="mobile-tabs">
+      {isMobile && <nav className="mobile-tabs">
         <button
           className={drawer?.panel === 'library' ? 'active' : ''}
           onClick={() => drawer?.panel === 'library' ? setDrawer(null) : openLibrary()}
@@ -96,13 +90,14 @@ function MobileApp({ projectStatus }: { projectStatus: ReactNode }) {
         </button>
         <button
           className={drawer?.panel === 'layers' ? 'active' : ''}
+          disabled={layoutOpen}
           onClick={() => setDrawer(drawer?.panel === 'layers' ? null : { panel: 'layers' })}
         >
           {t('layers.title')}
         </button>
-      </nav>
+      </nav>}
 
-      {drawer && (
+      {isMobile && drawer && (
         <>
           <div className="drawer-backdrop" onClick={() => setDrawer(null)} />
           <aside className={`drawer ${drawer.panel === 'library' ? 'left' : 'right'}`}>

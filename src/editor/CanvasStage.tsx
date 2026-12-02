@@ -5,7 +5,7 @@ import type Konva from 'konva';
 import { selectActiveSpread, useEditorStore } from '@/state/editorStore';
 import { useT } from '@/i18n';
 import type { Layer as LayerT } from '@/data/types';
-import { spreadViewBounds } from '@/data/album';
+import { spreadViewBounds, type AlbumSpread } from '@/data/album';
 import { toFrameLocal, zoomPlacement, type Point } from '@/data/geometry';
 import { printBounds } from '@/data/printGeometry';
 import { useImage, useImages } from '@/lib/imageCache';
@@ -18,6 +18,7 @@ import { PrintSettingsDialog } from './PrintSettingsDialog';
 
 interface Props {
   onChoosePhoto?(layerId: string): void;
+  layoutPreview?: AlbumSpread | null;
 }
 
 /** Hit-test a canvas-space point against a layer's (possibly rotated) frame. */
@@ -26,12 +27,16 @@ function pointInLayerFrame(point: Point, layer: LayerT): boolean {
   return x >= 0 && x <= layer.frame.w && y >= 0 && y <= layer.frame.h;
 }
 
-export function CanvasStage({ onChoosePhoto }: Props) {
-  const spread = useEditorStore(selectActiveSpread);
-  const view = useEditorStore((s) => s.spreadView);
+export function CanvasStage({ onChoosePhoto, layoutPreview }: Props) {
+  const active = useEditorStore(selectActiveSpread);
+  const activeView = useEditorStore((s) => s.spreadView);
+  const activeLayerId = useEditorStore((s) => s.selectedLayerId);
+  const readOnly = layoutPreview !== undefined;
+  const spread = layoutPreview ?? active;
+  const view = layoutPreview ? 'spread' : activeView;
   const doc = spread.document;
   const { pageCount } = spread;
-  const selectedLayerId = useEditorStore((s) => s.selectedLayerId);
+  const selectedLayerId = readOnly ? null : activeLayerId;
   const library = useEditorStore((s) => s.library);
   const selectLayer = useEditorStore((s) => s.selectLayer);
   const setLayerPlacement = useEditorStore((s) => s.setLayerPlacement);
@@ -122,7 +127,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
     }
   };
   const { preview, handlers } = usePhotoReframe({
-    enabled: doc.frameLocked, spreadId: spread.id, zoom, stageRef, toCanvasPoint, layerAt,
+    enabled: !readOnly && doc.frameLocked, spreadId: spread.id, zoom, stageRef, toCanvasPoint, layerAt,
   });
   const selected = doc.frameLocked ? doc.layers.find((layer) => layer.id === selectedLayerId && !layer.text) : undefined;
 
@@ -193,13 +198,14 @@ export function CanvasStage({ onChoosePhoto }: Props) {
     <div
       className="stage-wrap"
       ref={containerRef}
-      data-crop-locked={doc.frameLocked ? '' : undefined}
+      data-crop-locked={!readOnly && doc.frameLocked ? '' : undefined}
+      data-layout-preview={layoutPreview ? '' : undefined}
       {...handlers}
-      onDragOver={(e) => {
+      onDragOver={readOnly ? undefined : (e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }}
-      onDrop={handleDrop}
+      onDrop={readOnly ? undefined : handleDrop}
     >
       <div className="stage-tools">
         {onChoosePhoto && selected && (
@@ -211,7 +217,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
           <button type="button" aria-pressed={guidesVisible} onClick={() => setGuidesVisible(!guidesVisible)}>
             {t('print.guides')}
           </button>
-          <button type="button" onClick={() => setPrintSettingsOpen(true)}>{t('print.settings')}</button>
+          {!readOnly && <button type="button" onClick={() => setPrintSettingsOpen(true)}>{t('print.settings')}</button>}
         </div>
       </div>
       <div className="zoom-controls">
@@ -222,7 +228,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
         <button onClick={() => setZoom((z) => Math.min(8, z * 1.25))} aria-label={t('canvas.zoomIn')}>
           +
         </button>
-        {doc.frameLocked && <span className="badge">{t('canvas.framesLocked')}</span>}
+        {!readOnly && doc.frameLocked && <span className="badge">{t('canvas.framesLocked')}</span>}
       </div>
 
       {transparent && vp.w > 0 && vp.h > 0 && (
@@ -236,10 +242,10 @@ export function CanvasStage({ onChoosePhoto }: Props) {
           ref={stageRef}
           width={vp.w}
           height={vp.h}
-          onMouseDown={handleStageMouseDown}
-          onWheel={handleWheel}
+          onMouseDown={readOnly ? undefined : handleStageMouseDown}
+          onWheel={readOnly ? undefined : handleWheel}
         >
-          <KLayer>
+          <KLayer listening={!readOnly}>
             <Group
               x={offsetX}
               y={offsetY}
@@ -266,7 +272,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
               <Group clipX={bleed.x} clipY={bleed.y} clipWidth={bleed.w} clipHeight={bleed.h}>
                 {sorted.map((layer) => {
                   const props = {
-                    layer, selected: layer.id === selectedLayerId, zoom, frameLocked: doc.frameLocked, registerNode,
+                    layer, selected: layer.id === selectedLayerId, zoom, frameLocked: readOnly || doc.frameLocked, registerNode,
                   };
                   if (layer.text) return <TextLayer key={layer.id} {...props} text={layer.text} dpi={doc.canvas.dpi} />;
                   return (
@@ -295,7 +301,7 @@ export function CanvasStage({ onChoosePhoto }: Props) {
           </KLayer>
         </Stage>
       )}
-      {printSettingsOpen && (
+      {!readOnly && printSettingsOpen && (
         <PrintSettingsDialog canvas={doc.canvas} pageCount={pageCount} onSave={setCanvas}
           onClose={() => setPrintSettingsOpen(false)} />
       )}

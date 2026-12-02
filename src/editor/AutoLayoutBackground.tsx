@@ -1,24 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_BACKGROUND_BLUR_MM, type PageBackground } from '@/data/types';
 import { useT } from '@/i18n';
 import { releaseProjectPhoto } from '@/lib/projectPhotos';
 import { fileToImageInfo } from './imageUtils';
 
 type BackgroundMode = 'white' | PageBackground['kind'];
+const defaultBlurMM = 5;
 
 export function useAutoLayoutBackground() {
   const [mode, setMode] = useState<BackgroundMode>('white');
   const [photo, setPhoto] = useState<{ src: string; name: string }>();
-  const [blurMM, setBlurMM] = useState(5);
+  const [blurMM, setBlurMM] = useState(defaultBlurMM);
   const [busy, setBusy] = useState(false);
   const [invalidFile, setInvalidFile] = useState(false);
   const draftSource = useRef<string | undefined>(undefined);
   const uploadVersion = useRef(0);
 
-  useEffect(() => () => {
+  const discardDraftPhoto = useCallback(() => {
     uploadVersion.current++;
     if (draftSource.current) releaseProjectPhoto(draftSource.current);
+    draftSource.current = undefined;
   }, []);
+  useEffect(() => discardDraftPhoto, [discardDraftPhoto]);
 
   const upload = async (file: File) => {
     const version = ++uploadVersion.current;
@@ -57,6 +60,14 @@ export function useAutoLayoutBackground() {
     keepPhoto() {
       if (background?.kind === 'image') draftSource.current = undefined;
     },
+    reset() {
+      discardDraftPhoto();
+      setMode('white');
+      setPhoto(undefined);
+      setBlurMM(defaultBlurMM);
+      setBusy(false);
+      setInvalidFile(false);
+    },
   };
 }
 
@@ -66,7 +77,7 @@ export function AutoLayoutBackground({ options }: { options: ReturnType<typeof u
   return (
     <fieldset className="auto-background">
       <legend>{t('background.title')}</legend>
-      <div className="auto-layout-options">
+      <div className="auto-background-fields">
         <label>
           {t('background.mode')}
           <select value={options.mode} onChange={(event) => options.chooseMode(event.currentTarget.value as BackgroundMode)}>

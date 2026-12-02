@@ -218,27 +218,55 @@ input.num {
   text-align: left;
 }
 
-.modal.auto-layout {
-  width: min(700px, 95vw);
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.auto-layout-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
-  gap: 10px;
-}
-
-.auto-layout-options fieldset {
+.automatic-layout {
+  flex: 1 0 100%;
   min-width: 0;
-  border: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
 }
 
-.auto-background {
+.auto-layout-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+  max-height: min(32dvh, 270px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 4px 2px 0;
+}
+
+.automatic-layout fieldset {
   min-width: 0;
   margin: 0;
   border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.automatic-layout legend,
+.automatic-layout label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.automatic-layout label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.automatic-layout label :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.auto-layout-general,
+.auto-background-fields {
+  display: grid;
+  gap: 8px;
 }
 
 .auto-background-file {
@@ -259,16 +287,17 @@ input.num {
 }
 
 .auto-layout-list {
-  max-height: 25vh;
+  max-height: min(22dvh, 175px);
   overflow-y: auto;
   margin-top: 5px;
 }
 
 .auto-layout-buttons,
 .auto-option,
-.auto-layout .auto-option label,
-.auto-layout label.auto-option {
+.automatic-layout .auto-option label,
+.automatic-layout label.auto-option {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 5px;
 }
@@ -277,6 +306,12 @@ input.num {
   width: 29px;
   height: 29px;
   object-fit: cover;
+}
+
+.auto-option label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .auto-option button {
@@ -301,7 +336,7 @@ input.num {
   font: inherit;
 }
 
-.auto-layout .auto-repeat {
+.automatic-layout .auto-repeat {
   flex-direction: row;
   align-items: center;
 }
@@ -340,46 +375,27 @@ button.auto-vertex[aria-pressed='true'] {
 }
 
 .auto-polygon-editor .auto-layout-buttons,
-.auto-preview-header {
+.auto-layout-actions {
   flex-wrap: wrap;
 }
 
-.auto-preview-header {
+.auto-layout-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
-.auto-preview-header h3,
-.auto-layout-error {
-  margin: 0;
+.auto-layout-status {
+  flex: 1 1 135px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .auto-layout-error {
+  margin: 5px 0 0;
   color: var(--danger);
-}
-
-.auto-page-previews {
-  display: flex;
-  overflow-x: auto;
-  list-style: none;
-  padding: 0;
-  gap: 8px;
-}
-
-.auto-page-previews li {
-  display: grid;
-  align-content: start;
-  gap: 3px;
-  flex: 0 0 112px;
-  padding: 6px;
-  background: var(--panel-2);
-}
-
-.auto-page-previews small {
-  white-space: normal;
-  overflow-wrap: anywhere;
+  font-size: 12px;
 }
 
 .print-preflight ul {
@@ -792,7 +808,6 @@ button.block {
 /* Compact mobile toolbar: a short bar of primary actions + a "More" sheet. */
 .mobile-toolbar {
   position: relative;
-  flex-wrap: nowrap;
   gap: 8px;
   padding: 8px 10px;
 }
@@ -800,6 +815,7 @@ button.block {
   position: relative;
   z-index: 82;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   width: 100%;
